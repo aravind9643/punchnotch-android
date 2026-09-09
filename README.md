@@ -1,100 +1,154 @@
-# Zoho Attendance — Android
+# Zoho Attendance
 
-Android port of the desktop app's approach: **no Zoho API**. The ESS page is
-loaded into an off-screen `WebView` and driven by injected JavaScript, using
-the same selectors verified against the live page on desktop.
+An Android app for Zoho People ESS attendance: check in and out by hand, or
+let a schedule do it.
 
-> **Builds successfully in Android Studio.** From the command line it needs
-> **JDK 17 or 21** — the Android Gradle Plugin rejects JDK 25, which is the
-> only JDK some machines have. See *Building*.
+**No Zoho API.** The ESS page is loaded into an off-screen `WebView` and
+driven with injected JavaScript — the same actions you would perform in a
+browser, so nothing depends on private endpoints and no credentials pass
+through the app.
+
+- Min SDK 26 (Android 8.0), target SDK 35
+- Jetpack Compose with Material 3, including dynamic colour on Android 12+
+
+## Setup
+
+On first launch a short walkthrough collects what the app cannot work
+without:
+
+1. **Zoho ESS URL** — your attendance overview page. Required; the app
+   ships with no default, since the address is specific to your
+   organisation. Open Zoho People in a browser, go to your attendance
+   overview, and copy the whole address. It looks like:
+
+   ```
+   https://ess.<company>.com/<org>/zp#home/myspace/overview-actionlist
+   ```
+
+2. **Sign in** — happens on Zoho's own page in a visible WebView. The
+   session is stored in Android's `CookieManager` and reused by both the
+   off-screen engine and the background receiver, so you sign in once. The
+   app never sees your password.
+
+3. **Two preferences** — confirm-before-punch and notifications. Both have
+   sensible defaults and can be changed later.
+
+The walkthrough will not let you past step 2 until a status read actually
+succeeds, so a broken URL or session is caught immediately rather than at
+the moment a scheduled punch matters.
 
 ## Screens
 
-Four bottom tabs — **Status**, **Schedule**, **Log**, **Settings** — hosted
-by a single activity. Tab views are built on first visit and cached, so
-switching back is instant and keeps scroll position. Back returns to Status
-before leaving the app.
+Four bottom tabs, each keeping its own scroll position. Back returns to
+Status before leaving the app.
 
-**Status** — state, worked timer, manual punch, and the three most recent
-log entries.
+**Status** — who you are, whether you are checked in, and a worked-time
+counter that ticks locally between reads. Manual check-in and check-out sit
+here, disabled until a read establishes the real state so a blind tap
+cannot double-punch; when a button is unavailable the reason is shown. Pull
+down to refresh. If a read fails the counter stops and says so rather than
+counting on from a stale figure.
 
-**Schedule** — enable/disable scheduled punches, pick times and days, and
-the permission shortcuts (battery optimisation, exact alarms). Rejects a
-check-out earlier in the day than check-in rather than scheduling an
-inverted pair.
+**Schedule** — see *Scheduling* below.
 
-**Activity log** — total/info/error counts, level filter, text search, copy
-to clipboard, clear.
+**Log** — every punch, schedule change and failure. Counts for
+punches/failed/skipped, a search box, and filters for **All**, **Punches**
+and **Problems** (which includes punches that were skipped because the page
+already reported the target state — those are recorded as informational, so
+a severity filter would hide them). A **Today** card reconstructs the day's
+punches and the span between them. Consecutive identical entries collapse
+with a `×n` badge. Copy exports whatever the current filter shows.
 
-**Settings** — Zoho ESS URL, confirm-before-punch, and session controls
-(sign in, clear session).
+**Settings** — the URL and reported location (applied on save), auto-refresh
+interval, notifications, confirm-before-punch, show-seconds, a battery
+optimisation shortcut, and session controls.
 
-## What it does
+## Scheduling
 
-- **Status** — name, state, worked time, read live from the ESS page. The
-  worked timer counts up locally between reads, and status is re-read every
-  5 minutes while the app is foregrounded (and on resume).
-- **Manual punch** — check in / check out, with a confirmation prompt. Both
-  buttons stay disabled until a read establishes the real state, so a blind
-  tap cannot double-punch.
-- **Scheduled punches** — exact alarms at your chosen times and days
-- **Login** — a visible WebView; the session persists in `CookieManager` and
-  is reused by both the off-screen engine and the background receiver
-- **Activity log** — kept in `SharedPreferences`, capped at 200 entries
+Check-in and check-out are armed **independently**, because they answer
+different situations: checked in by hand but away at going-home time, or
+away at start time but present later. Either can be scheduled without the
+other, and the screen names the manual half so a single-punch schedule does
+not look broken.
 
-## Read this before relying on scheduling
+Repeat options are specific days, Monday–Friday, daily, or once on a date.
+Overnight shifts are allowed — a check-out earlier in the clock day than
+check-in is taken to mean the following morning, and is called out
+explicitly.
 
-Windows gives the desktop app `WakeToRun` and `StartWhenAvailable`, so a
-missed trigger still runs. **Android has no equivalent.** This app uses
-`setExactAndAllowWhileIdle`, the strongest option available, and re-arms
-after every firing and after reboot — but delivery is still best-effort:
+Other behaviour worth knowing:
 
-- **Doze** can defer alarms when the phone is idle.
+- **Days off** — skip a date without disarming the schedule, so leave does
+  not require remembering to switch it back on. Past dates are pruned
+  automatically.
+- **Retries** — a punch that fails (no network, expired session) retries up
+  to three times, five minutes apart, instead of being lost until the next
+  day.
+- **Test now** — loads the page and reads your status exactly as a scheduled
+  punch would, without clicking anything. Safe to press at any time; it
+  confirms the URL, session and alarm permission are all in order.
+
+### Read this before relying on scheduling
+
+Android has no equivalent of a desktop scheduler's wake-and-catch-up
+guarantee. This app uses `setExactAndAllowWhileIdle` — the strongest option
+available — and re-arms after every firing and after reboot, but delivery is
+still best-effort:
+
+- **Doze** can defer alarms while the phone is idle.
 - **Vendor battery managers** (Xiaomi/MIUI, Samsung, OnePlus, Oppo, Vivo)
   kill background apps aggressively and may drop alarms entirely.
-- **Android 12+** gates exact alarms behind a permission the app must
-  request.
-- A `BroadcastReceiver` has a finite execution budget, and loading the ESS
-  page plus verifying the punch may exceed it on a slow connection.
+- **Android 12+** gates exact alarms behind a permission the app requests.
+- A `BroadcastReceiver` has a finite execution budget, and loading the page
+  plus verifying the punch may exceed it on a slow connection.
 
 Practical consequence: **a scheduled punch may fire late or not at all.**
 For attendance records that is worse than not automating, because it looks
 handled when it is not. So:
 
-1. Exempt the app from battery optimisation (button in the Schedule card).
+1. Exempt the app from battery optimisation (button in Settings).
 2. Grant the exact-alarm permission when prompted.
-3. **Check the Activity log** to confirm each punch actually landed.
+3. **Check the Log** to confirm each punch actually landed.
 
-The Windows scheduled tasks remain the reliable path. Treat this app as a
-convenient remote control, with scheduling as a bonus rather than a
-guarantee.
+Treat scheduling as a convenience with a safety net, not a guarantee.
 
 ## Building
 
-**Android Studio** — open this folder and Build ▸ Make Project, or
-Build ▸ Build App Bundle(s) / APK(s) ▸ Build APK(s). It supplies a
-compatible JDK, so this is the path that works out of the box.
+**Android Studio** — open this folder and Build ▸ Build App Bundle(s) /
+APK(s) ▸ Build APK(s). It supplies a compatible JDK, so this works out of
+the box.
 
-**Command line** — needs **JDK 17 or 21**; AGP rejects JDK 25:
+**Command line** — needs **JDK 17 or 21**; the Android Gradle Plugin rejects
+newer JDKs. There is no committed wrapper, so either generate one or use an
+installed Gradle 8.14.3:
 
 ```bash
 export JAVA_HOME=/path/to/jdk-21
-gradle wrapper --gradle-version 8.11.1   # once, to create ./gradlew
+gradle wrapper --gradle-version 8.14.3   # once, to create ./gradlew
 ./gradlew assembleDebug
 ```
 
-APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
+The APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
+
+Install to a connected device (`adb` is in the SDK's `platform-tools`):
+
+```bash
+adb devices                                        # confirm it is listed
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`local.properties` points at the SDK; regenerate it if your SDK moves.
 
 ### Release builds
 
-`./gradlew assembleRelease` works out of the box, signed with the debug key —
-installable, but not suitable for distribution. For a real key, create
+`assembleRelease` works out of the box signed with the debug key —
+installable, but not for distribution. For a real key, create
 `keystore.properties` in the project root:
 
 ```properties
 storeFile=/path/to/release.jks
 storePassword=…
-keyAlias=zoho
+keyAlias=…
 keyPassword=…
 ```
 
@@ -102,7 +156,7 @@ Generate the keystore with:
 
 ```bash
 keytool -genkeypair -v -keystore release.jks -keyalg RSA \
-        -keysize 2048 -validity 10000 -alias zoho
+        -keysize 2048 -validity 10000 -alias <alias>
 ```
 
 The build picks the real key automatically when that file exists and falls
@@ -111,36 +165,12 @@ are gitignored.
 
 ### Icons
 
-Launcher icons are committed as PNGs at the standard Android densities
-(48/72/96/144/192px) under `app/src/main/res/mipmap-*`, so the build needs no
-generation step.
-
-They were originally produced by a code generator that lived in a companion
-desktop app; that app has since been removed, so replacing the artwork now
-means dropping new PNGs into those folders (or using Android Studio's
-Image Asset tool).
-
-Install to a connected device (`adb` is on the SDK's `platform-tools`):
-
-```bash
-adb devices                                       # confirm it is listed
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-Android Studio's Run button does the same thing if the phone is connected
-with USB debugging on.
-
-`local.properties` points at the SDK; regenerate it if your SDK moves.
-
-## First run
-
-1. Launch the app → **Login** → sign in to Zoho once.
-2. Return to the dashboard → **Refresh** to confirm your state reads.
-3. Optionally set times/days and enable scheduled punches.
+Launcher icons are committed PNGs at the standard densities
+(48/72/96/144/192 px) under `app/src/main/res/mipmap-*`, so there is no
+generation step. To change the artwork, drop in new PNGs or use Android
+Studio's Image Asset tool.
 
 ## How the page is driven
-
-Selectors ported from the desktop engine, where they were verified live:
 
 | Element | Selector |
 | --- | --- |
@@ -149,36 +179,53 @@ Selectors ported from the desktop engine, where they were verified live:
 | Worked timer | `#totalInTime` |
 | Profile band | `#user_detailsBand` |
 
-The same three traps are handled as on desktop:
+Four things about this page are easy to get wrong, and each is handled
+deliberately:
 
 - The button label names the **next** action, so "Check-out" means you are
   currently *in*.
-- `#att_status` is used rather than `.zpl_msp-status`, which also matches the
-  reporting manager's row.
-- The confirmation-dialog click is scoped to a real dialog; a page-wide
-  search would find the punch button itself and undo the punch.
+- `#att_status` is scoped to your own row. A page-wide status match also
+  catches the reporting manager and department members, whose states differ
+  from yours.
+- "Yet to check-in" contains the word *in*, so state detection matches whole
+  phrases rather than substrings.
+- The confirmation-dialog click is scoped to a real dialog. A page-wide
+  search for a confirm button finds the punch button itself and undoes the
+  punch.
 
-The WebView also strips `Mobile`/`Android` from its user-agent, because these
-selectors belong to Zoho's desktop layout.
+The page is a single-page app, so elements appear before their text fills
+in. Reads wait for real content and retry until the label and status agree,
+because acting on a half-built widget is how a punch gets reported as
+"already out". Every read is time-bounded: a WebView drops pending
+JavaScript callbacks when the page navigates, which would otherwise hang
+forever.
+
+The WebView strips `Mobile`/`Android` from its user-agent, because these
+selectors belong to the desktop layout.
+
+Geolocation is answered from your setting without a prompt — a hidden
+WebView cannot show one, and an unanswered request would stall the page. A
+blank setting denies location, which is the configuration in regular use.
 
 ## Files
 
 ```
 app/src/main/java/dev/attendance/zoho/
-  ZohoEngine.kt      off-screen WebView + injected JS
-  MainActivity.kt    bottom-tab shell, setup gate, poll loop
-  LoginActivity.kt   visible WebView for sign-in
-  PunchScheduler.kt  exact alarms, next-trigger, skip dates, retries
-  PunchReceiver.kt   fires a scheduled punch; BootReceiver re-arms
-  Prefs.kt           settings + rolling log
+  ZohoEngine.kt        off-screen WebView + injected JS
+  MainActivity.kt      tab shell, setup gate, poll loop
+  LoginActivity.kt     visible WebView for sign-in
+  PunchScheduler.kt    exact alarms, next-trigger, skip dates, retries
+  PunchReceiver.kt     fires a scheduled punch; BootReceiver re-arms
+  Prefs.kt             settings + rolling log (capped at 200 entries)
   ui/
-    AppState.kt      observable state; the only caller of the engine
-    Theme.kt         Material 3 theme, dynamic colour on Android 12+
-    SetupScreen.kt   first-run walkthrough
-    StatusScreen.kt  status, worked timer, manual punches
+    AppState.kt        observable state; the only caller of the engine
+    Theme.kt           Material 3 theme, dynamic colour on Android 12+
+    SetupScreen.kt     first-run walkthrough
+    StatusScreen.kt    status, worked timer, manual punches
     ScheduleScreen.kt  independent check-in/check-out scheduling
-    LogScreen.kt     punch history, filters, today summary
+    LogScreen.kt       punch history, filters, today summary
     SettingsScreen.kt  connection, behaviour, session
 ```
 
-Launcher icons are committed PNGs under `res/mipmap-*`.
+Settings and the log live in `SharedPreferences`; the Zoho session lives in
+Android's `CookieManager`. Nothing is sent anywhere except Zoho itself.
