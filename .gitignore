@@ -1,0 +1,11 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+
+# IDE state: records absolute paths, so it carries the local username.
+.idea/
+*.apk
+keystore.properties
+*.jks
+*.keystore

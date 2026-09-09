@@ -1,0 +1,279 @@
+package dev.attendance.zoho.ui
+
+import android.app.Activity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.attendance.zoho.Prefs
+import dev.attendance.zoho.PunchScheduler
+import dev.attendance.zoho.ZohoEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * Observable app state for the Compose UI.
+ *
+ * The engine, scheduler and prefs are used as they are — this only holds the
+ * results so composables can react to them. Keeping the punch path unchanged
+ * matters: it is the part that has been verified against the live page.
+ */
+class AppState(private val host: Activity) {
+
+    val prefs = Prefs(host)
+    private val engine = ZohoEngine(host)
+
+    // ---- status
+    var state by mutableStateOf("unknown")      // "in" | "out" | "unknown"
+        private set
+    var statusText by mutableStateOf("")
+        private set
+    var worked by mutableStateOf("")
+        private set
+    var employeeName by mutableStateOf("")
+        private set
+    var employeeId by mutableStateOf("")
+        private set
+    var role by mutableStateOf("")
+        private set
+    var lastRead by mutableStateOf<String?>(null)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+
+    /**
+     * True when the failure was specifically "not signed in".
+     *
+     * On a first install this is the expected state, and the only useful next
+     * action is signing in, so the UI offers it directly instead of leaving
+     * the user to find Settings.
+     */
+    var needsSignIn by mutableStateOf(false)
+        private set
+
+    /** Bumped whenever the log changes, so log views recompose. */
+    var logVersion by mutableStateOf(0)
+        private set
+
+    /** Bumped whenever the schedule changes. */
+    var scheduleVersion by mutableStateOf(0)
+        private set
+
+    /**
+     * Auto-refresh interval, mirrored as state.
+     *
+     * Reading Prefs directly from a composable would not recompose when it
+     * changed, so the poll loop would keep its old interval.
+     */
+    var pollMinutes by mutableStateOf(prefs.pollMinutes)
+        private set
+
+    fun changePollMinutes(v: Int) {
+        prefs.pollMinutes = v
+        pollMinutes = prefs.pollMinutes      // read back, so clamping applies
+    }
+
+    /**
+     * True when the last refresh failed, so the worked timer is counting on
+     * from a reading that may no longer be true.
+     */
+    var stale by mutableStateOf(false)
+        private set
+
+    val canCheckIn get() = !busy && state == "out"
+    val canCheckOut get() = !busy && state == "in"
+
+    /** Why the punch buttons are disabled, for the UI to explain. */
+    fun punchBlockedReason(action: String): String? = when {
+        busy -> "Reading status…"
+        state == "unknown" -> "Status unknown — refresh first."
+        action == "in" && state == "in" -> "Already checked in."
+        action == "out" && state == "out" -> "Already checked out."
+        else -> null
+    }
+
+    fun refresh(scope: CoroutineScope) {
+        if (busy) return
+        busy = true
+
+        scope.launch {
+            try {
+                val s = engine.readStatus(prefs.zohoUrl)
+                state = s.state
+                statusText = s.status
+                worked = s.worked
+                employeeName = s.name
+                employeeId = s.employeeId
+                role = s.role
+                error = null
+                stale = false
+                needsSignIn = false
+                lastRead = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+                    .format(java.util.Date())
+
+            } catch (e: ZohoEngine.SessionExpired) {
+                // Forget the previous reading: acting on stale state could
+                // punch the wrong way.
+                state = "unknown"
+                worked = ""
+                stale = true
+                needsSignIn = true
+                error = "Not signed in yet."
+            } catch (e: Exception) {
+                state = "unknown"
+                worked = ""
+                stale = true
+                error = e.message ?: "Could not read status."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun punch(scope: CoroutineScope, action: String, onDone: (String) -> Unit) {
+        if (busy) return
+        busy = true
+
+        scope.launch {
+            try {
+                val res = engine.punch(action, prefs.zohoUrl)
+                prefs.log(
+                    "INFO",
+                    if (res.changed) "check-$action OK (${res.status})"
+                    else "check-$action skipped — page said ${res.state} (${res.status})"
+                )
+                onDone(
+                    if (res.changed) "Checked $action" else "Already ${res.state}"
+                )
+            } catch (e: Exception) {
+                prefs.log("ERROR", "check-$action failed: ${e.message}")
+                onDone(e.message ?: "Punch failed")
+            } finally {
+                busy = false
+                logVersion++
+                refresh(scope)
+            }
+        }
+    }
+
+    fun noteLogChanged() { logVersion++ }
+
+    // ---- schedule ------------------------------------------------------------
+
+    /**
+     * The saved schedule, as an immutable snapshot.
+     *
+     * The editor reads this rather than Prefs directly: a plain Prefs read is
+     * not observable, so the editor would keep showing whatever it captured on
+     * first composition even after the schedule changed.
+     */
+    data class Schedule(
+        val enabled: Boolean,
+        val punchIn: Boolean,
+        val punchOut: Boolean,
+        val inTime: String,
+        val outTime: String,
+        val mode: String,
+        val days: Set<Int>,
+        val onceDate: String,
+    )
+
+    var schedule by mutableStateOf(readSchedule())
+        private set
+
+    private fun readSchedule() = Schedule(
+        enabled = prefs.scheduleEnabled,
+        punchIn = prefs.scheduleIn,
+        punchOut = prefs.scheduleOut,
+        inTime = prefs.inTime,
+        outTime = prefs.outTime,
+        mode = prefs.mode,
+        days = prefs.days,
+        onceDate = prefs.onceDate,
+    )
+
+    /** Persists a whole schedule and re-arms, so the two never disagree. */
+    fun saveSchedule(s: Schedule) {
+        prefs.scheduleIn = s.punchIn
+        prefs.scheduleOut = s.punchOut
+        prefs.inTime = s.inTime
+        prefs.outTime = s.outTime
+        prefs.mode = s.mode
+        prefs.days = s.days
+        prefs.onceDate = s.onceDate
+        prefs.scheduleEnabled = s.enabled
+        schedule = readSchedule()
+        if (s.enabled) PunchScheduler.schedule(host) else PunchScheduler.cancel(host)
+        scheduleVersion++
+        logVersion++
+    }
+
+    /** Dates the schedule will skip, soonest first. */
+    var skipDates by mutableStateOf(prefs.skipDates.toList().sorted())
+        private set
+
+    fun addSkipDate(date: String) {
+        prefs.skipDates = prefs.skipDates + date
+        prefs.log("INFO", "skipping $date")
+        skipDates = prefs.skipDates.toList().sorted()
+        applySchedule()
+    }
+
+    fun removeSkipDate(date: String) {
+        prefs.skipDates = prefs.skipDates - date
+        prefs.log("INFO", "no longer skipping $date")
+        skipDates = prefs.skipDates.toList().sorted()
+        applySchedule()
+    }
+
+    /**
+     * Checks the schedule can actually run, without punching.
+     *
+     * Loads the page and reads the status the same way a scheduled punch
+     * would, so a broken session or URL is found now rather than at the
+     * moment it matters. Deliberately never clicks.
+     */
+    fun testRun(scope: CoroutineScope, onResult: (String) -> Unit) {
+        if (busy) return
+        busy = true
+
+        scope.launch {
+            try {
+                if (!PunchScheduler.canScheduleExact(host)) {
+                    onResult("Exact alarms are not permitted — punches will not fire.")
+                    return@launch
+                }
+                val s = engine.readStatus(prefs.zohoUrl)
+                prefs.log("INFO", "test run OK — page reachable, status ${s.state}")
+                onResult("Ready. Signed in as ${s.name.ifBlank { "?" }}, currently ${s.state}.")
+            } catch (e: ZohoEngine.SessionExpired) {
+                prefs.log("ERROR", "test run failed — not signed in")
+                onResult("Not signed in. Scheduled punches would fail.")
+            } catch (e: Exception) {
+                prefs.log("ERROR", "test run failed: ${e.message}")
+                onResult("Could not reach Zoho: ${e.message ?: "unknown error"}")
+            } finally {
+                busy = false
+                logVersion++
+            }
+        }
+    }
+
+    fun applySchedule() {
+        PunchScheduler.schedule(host)
+        schedule = readSchedule()
+        scheduleVersion++
+        logVersion++
+    }
+
+    fun cancelSchedule() {
+        prefs.scheduleEnabled = false
+        PunchScheduler.cancel(host)
+        prefs.log("INFO", "schedule removed")
+        schedule = readSchedule()
+        scheduleVersion++
+        logVersion++
+    }
+
+}
