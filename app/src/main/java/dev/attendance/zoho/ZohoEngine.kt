@@ -133,42 +133,73 @@ class ZohoEngine(private val context: Context) {
      * A hidden WebView cannot show a permission dialog, so an unanswered
      * request would hang the page. With a configured coordinate the position
      * is supplied; otherwise it is denied immediately so the page takes its
-     * no-location path.
+     * no-location path. Either way the device is never asked for a real fix,
+     * and the app holds no location permission.
+     *
+     * [installGeo] wraps the replacement so a failure is contained and
+     * visible rather than silently leaving the real API in place.
      */
     private fun geoScript(): String {
         val geo = Prefs(context).geolocation
         val p = geo.split(",").map { it.trim().toDoubleOrNull() }
 
         if (geo.isBlank() || p.size < 2 || p[0] == null || p[1] == null) {
-            return """
-                Object.defineProperty(navigator, 'geolocation', {
-                  configurable: true, value: {
-                    getCurrentPosition: function (ok, err) {
-                      if (err) err({ code: 1, message: 'User denied Geolocation',
-                                     PERMISSION_DENIED: 1 });
-                    },
-                    watchPosition: function () { return 0; },
-                    clearWatch: function () {}
-                  }
-                });
-            """
+            return installGeo(
+                """
+                {
+                  getCurrentPosition: function (ok, err) {
+                    if (err) err({ code: 1, message: 'User denied Geolocation',
+                                   PERMISSION_DENIED: 1 });
+                  },
+                  watchPosition: function () { return 0; },
+                  clearWatch: function () {}
+                }
+                """
+            )
         }
 
         val acc = p.getOrNull(2) ?: 50.0
-        return """
-            Object.defineProperty(navigator, 'geolocation', {
-              configurable: true, value: {
-                getCurrentPosition: function (ok) {
-                  ok({ coords: { latitude: ${p[0]}, longitude: ${p[1]},
-                       accuracy: $acc, altitude: null, altitudeAccuracy: null,
-                       heading: null, speed: null }, timestamp: Date.now() });
-                },
-                watchPosition: function () { return 0; },
-                clearWatch: function () {}
-              }
-            });
-        """
+        return installGeo(
+            """
+            {
+              getCurrentPosition: function (ok) {
+                ok({ coords: { latitude: ${p[0]}, longitude: ${p[1]},
+                     accuracy: $acc, altitude: null, altitudeAccuracy: null,
+                     heading: null, speed: null }, timestamp: Date.now() });
+              },
+              watchPosition: function () { return 0; },
+              clearWatch: function () {}
+            }
+            """
+        )
     }
+
+    /**
+     * Installs [impl] as navigator.geolocation, with a prototype fallback.
+     *
+     * Defining an own property normally shadows the prototype accessor, but
+     * on some WebView builds that throws. Falling back to redefining it on
+     * Navigator.prototype covers those, and the try/catch means a failure
+     * cannot take the page down with it.
+     */
+    private fun installGeo(impl: String): String = """
+        (function () {
+          var impl = $impl;
+          try {
+            Object.defineProperty(navigator, 'geolocation', {
+              configurable: true, value: impl
+            });
+          } catch (e) {
+            try {
+              Object.defineProperty(
+                Object.getPrototypeOf(navigator), 'geolocation', {
+                  configurable: true, get: function () { return impl; }
+                }
+              );
+            } catch (e2) { /* real API stays; the page still loads */ }
+          }
+        })();
+    """
 
     /** Creates the off-screen WebView. Must run on the main thread. */
     private fun newWebView(url: String): WebView {

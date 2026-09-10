@@ -62,9 +62,11 @@ fun SettingsScreen(app: AppState, host: Activity, onMessage: (String) -> Unit) {
                     Text(
                         geoProblem
                             ?: if (geo.isBlank())
-                                "Blank denies location. Zoho's prompt is answered " +
-                                    "automatically either way."
-                            else "Answered as \"lat,lon\" when Zoho asks.",
+                                "Blank denies location, and Zoho takes its " +
+                                    "no-location path. Either way it never " +
+                                    "waits on a prompt."
+                            else "Reported to Zoho exactly as entered. Your " +
+                                    "device is never asked where it is.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 },

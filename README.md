@@ -235,8 +235,12 @@ The WebView strips `Mobile`/`Android` from its user-agent, because these
 selectors belong to the desktop layout.
 
 Geolocation is answered from your setting without a prompt — a hidden
-WebView cannot show one, and an unanswered request would stall the page. A
-blank setting denies location, which is the configuration in regular use.
+WebView cannot show one, and an unanswered request would stall the page.
+`navigator.geolocation` is replaced before the page's own scripts run, so
+Zoho receives the coordinate you configured rather than a real fix; the app
+holds no location permission and never asks the device where it is. Leaving
+the field blank denies location instead, and the page takes its
+no-location path.
 
 ## Files
 
