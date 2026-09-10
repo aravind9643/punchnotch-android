@@ -84,18 +84,23 @@ class History(context: Context) {
         val time = timeFormat().format(at)
         val seconds = parseHms(workedHms)
 
-        val existing = day(date)
-        val updated = Day(
-            date = date,
-            // First in, last out: a day can have several punches, and the
-            // span that matters runs from the earliest to the latest.
-            firstIn = existing?.firstIn ?: if (state == "in") time else null,
-            lastOut = if (state == "out") time else existing?.lastOut,
-            workedSeconds = maxOf(seconds, existing?.workedSeconds ?: -1),
-        )
+        // Same lock as the log: this rewrites the whole array, so a
+        // concurrent scheduled punch and UI poll would otherwise each read
+        // the old list and the later write would drop the other's day.
+        synchronized(Prefs.WRITE_LOCK) {
+            val existing = day(date)
+            val updated = Day(
+                date = date,
+                // First in, last out: a day can have several punches, and the
+                // span that matters runs from the earliest to the latest.
+                firstIn = existing?.firstIn ?: if (state == "in") time else null,
+                lastOut = if (state == "out") time else existing?.lastOut,
+                workedSeconds = maxOf(seconds, existing?.workedSeconds ?: -1),
+            )
 
-        val others = days().filter { it.date != date }
-        write((listOf(updated) + others).take(MAX_DAYS))
+            val others = days().filter { it.date != date }
+            write((listOf(updated) + others).take(MAX_DAYS))
+        }
     }
 
     private fun write(days: List<Day>) {
@@ -110,7 +115,10 @@ class History(context: Context) {
                 }
             )
         }
-        sp.edit().putString(KEY, arr.toString()).apply()
+        // commit(), not apply(): the caller holds the write lock, and an
+        // asynchronous write could still be in flight when the lock is
+        // released, letting the next reader see the previous value.
+        sp.edit().putString(KEY, arr.toString()).commit()
     }
 
     fun clear() = sp.edit().remove(KEY).apply()

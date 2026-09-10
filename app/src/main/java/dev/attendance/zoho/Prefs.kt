@@ -8,6 +8,15 @@ class Prefs(context: Context) {
     companion object {
         /** Rolling log cap. The UI says so when entries have been dropped. */
         const val LOG_LIMIT = 200
+
+        /**
+         * Guards every read-modify-write against this preferences file.
+         *
+         * Shared rather than per-instance: Prefs and History are constructed
+         * freely — in the UI, the engine and the alarm receiver — so a lock
+         * held by one object would protect nothing from another.
+         */
+        val WRITE_LOCK = Any()
     }
 
     private val sp = context.getSharedPreferences("zoho", Context.MODE_PRIVATE)
@@ -119,6 +128,9 @@ class Prefs(context: Context) {
      * Leave and holidays are the common case: turning the whole schedule off
      * risks forgetting to turn it back on, which is worse than a missed punch.
      */
+    // Read-modify-written by the UI when adding or removing a date, but only
+    // ever from the main thread, so it needs no lock — unlike the log and
+    // the day history, which the alarm receiver also writes.
     var skipDates: Set<String>
         get() = sp.getStringSet("skipDates", emptySet()) ?: emptySet()
         set(v) = sp.edit().putStringSet("skipDates", v).apply()
@@ -164,15 +176,27 @@ class Prefs(context: Context) {
             .mapNotNull { it.toIntOrNull() }.toSet()
         set(v) = sp.edit().putStringSet("days", v.map { it.toString() }.toSet()).apply()
 
-    /** Rolling log, newest last, capped. */
+    /**
+     * Rolling log, newest last, capped.
+     *
+     * Synchronised because this is a read-modify-write: a scheduled punch
+     * runs on its own coroutine while the UI's poll loop may be writing, and
+     * without the lock both would read the same old value and the later
+     * write would silently discard the other's entry. `commit()` rather than
+     * `apply()` so the write is on disk before the lock is released —
+     * `apply()` is asynchronous, which would let the next reader see stale
+     * content and reintroduce the same loss.
+     */
     fun log(level: String, message: String) {
         val stamp = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
             .format(java.util.Date())
         val line = "[$stamp] $level $message"
-        val existing = sp.getString("log", "") ?: ""
-        val rows = (existing.split("\n").filter { it.isNotBlank() } + line)
-            .takeLast(LOG_LIMIT)
-        sp.edit().putString("log", rows.joinToString("\n")).apply()
+        synchronized(WRITE_LOCK) {
+            val existing = sp.getString("log", "") ?: ""
+            val rows = (existing.split("\n").filter { it.isNotBlank() } + line)
+                .takeLast(LOG_LIMIT)
+            sp.edit().putString("log", rows.joinToString("\n")).commit()
+        }
     }
 
     fun logLines(): List<String> =
