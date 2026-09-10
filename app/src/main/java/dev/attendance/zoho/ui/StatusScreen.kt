@@ -365,7 +365,17 @@ private fun NextScheduledCard(app: AppState) {
 @Composable
 private fun RecentCard(app: AppState) {
     @Suppress("UNUSED_EXPRESSION") app.logVersion
-    val lines = remember(app.logVersion) { app.prefs.logLines().take(3) }
+
+    // Punches and failures first: a card three rows tall should not be
+    // filled with bookkeeping while the punches sit just out of view.
+    val lines = remember(app.logVersion) {
+        val all = app.prefs.logLines()
+        val interesting = all.filter {
+            it.contains(" OK") || it.contains(" seen —") ||
+                it.contains("ERROR") || it.contains("skipped")
+        }
+        (if (interesting.size >= 3) interesting else interesting + all).distinct().take(3)
+    }
 
     Card(
         shape = MaterialTheme.shapes.large,
@@ -379,6 +389,11 @@ private fun RecentCard(app: AppState) {
                     "No activity yet.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "Punches appear here once they happen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
                 )
                 return@Column
             }

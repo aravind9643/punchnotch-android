@@ -10,11 +10,14 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 
 /**
- * Visible WebView for signing in to Zoho.
+ * Visible WebView for signing in to Zoho, and where the ESS URL comes from.
  *
- * The session lives in Android's shared CookieManager, so once this finishes
- * the off-screen engine and the background worker both reuse it — the same
- * session, so the login is performed once and reused.
+ * Signing in is unavoidable, and Zoho redirects to the attendance overview
+ * afterwards — so the address that used to be typed by hand is simply read
+ * off the page once the punch widget appears.
+ *
+ * The session lives in Android's shared CookieManager, so the off-screen
+ * engine and the background receiver both reuse it: one sign-in, not three.
  */
 class LoginActivity : Activity() {
 
@@ -48,7 +51,11 @@ class LoginActivity : Activity() {
 
         web.webViewClient = WebViewClient()
 
-        web.loadUrl(Prefs(this).zohoUrl)
+        // A known URL goes straight to the overview — an existing session
+        // lands there without a login prompt. Otherwise start at sign-in and
+        // let the redirect reveal the address.
+        val saved = Prefs(this).zohoUrl
+        web.loadUrl(if (saved.isNotBlank()) saved else SIGN_IN_URL)
         startWatching()
     }
 
@@ -67,7 +74,9 @@ class LoginActivity : Activity() {
                 web.evaluateJavascript(WIDGET_PRESENT) { result ->
                     if (!done && result.contains("y")) {
                         done = true
-                        finishSignedIn()
+                        // Capture before finishing: the WebView is destroyed
+                        // in onDestroy and its url goes with it.
+                        finishSignedIn(web.url)
                     }
                 }
                 handler.postDelayed(this, 700)
@@ -76,9 +85,21 @@ class LoginActivity : Activity() {
         handler.post(poll!!)
     }
 
-    private fun finishSignedIn() {
+    private fun finishSignedIn(landedOn: String?) {
         handler.removeCallbacksAndMessages(null)
         CookieManager.getInstance().flush()
+
+        val prefs = Prefs(this)
+        // Record the address the widget was actually found on, so later reads
+        // and scheduled punches load exactly this page. Only accept it if it
+        // looks like the overview, since the poll could in principle fire on
+        // some other page carrying the same element id.
+        val discovered = landedOn?.takeIf { looksLikeOverview(it) }
+        if (discovered != null && discovered != prefs.zohoUrl) {
+            prefs.zohoUrl = discovered
+            prefs.log("INFO", "attendance page detected")
+        }
+
         Toast.makeText(this, "Signed in — session saved", Toast.LENGTH_SHORT).show()
         // RESULT_OK lets the setup flow know sign-in actually succeeded,
         // rather than the screen merely being closed.
@@ -95,6 +116,16 @@ class LoginActivity : Activity() {
 
     companion object {
         /**
+         * Zoho's own sign-in page for People.
+         *
+         * Region-neutral: Zoho redirects to the right data centre (.in, .com,
+         * .eu and so on) for the account, and the address we keep afterwards
+         * is whatever it actually landed on.
+         */
+        const val SIGN_IN_URL =
+            "https://accounts.zoho.com/signin?servicename=zohopeople"
+
+        /**
          * True once the punch button carries a real label.
          *
          * The label names the NEXT action, so "Check-out" means signed in and
@@ -104,5 +135,16 @@ class LoginActivity : Activity() {
             "(function(){var b=document.querySelector('#ZPAtt_check_in_out');" +
                 "return b && /check\\s*-?\\s*(in|out)/i" +
                 ".test((b.innerText||b.textContent||'').trim()) ? 'y':'n';})();"
+
+        /**
+         * Sanity check on a discovered address.
+         *
+         * Guards against saving a sign-in or interstitial page as the
+         * attendance URL, which would break every later read.
+         */
+        fun looksLikeOverview(url: String): Boolean =
+            url.startsWith("http") &&
+                !url.contains("accounts.zoho", ignoreCase = true) &&
+                url.contains("#home/myspace", ignoreCase = true)
     }
 }

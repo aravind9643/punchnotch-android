@@ -75,8 +75,11 @@ private enum class Kind { PUNCH_OK, PUNCH_SKIPPED, FAILURE, TEST, ROUTINE }
 private fun kindOf(e: Entry): Kind = when {
     e.level == "ERROR" -> Kind.FAILURE
     e.message.startsWith("test run") -> Kind.TEST
-    // "check-in OK (...)" — the punch actually registered.
+    // "check-in OK (...)" — the app made the punch itself.
     e.message.contains(" OK") -> Kind.PUNCH_OK
+    // "check-in seen — punched elsewhere": made on Zoho's site, but just as
+    // real a punch, so it counts towards the day.
+    e.message.contains(" seen —") -> Kind.PUNCH_OK
     // Logged as INFO, but a schedule that did nothing is worth surfacing.
     e.message.contains("skipped") -> Kind.PUNCH_SKIPPED
     else -> Kind.ROUTINE
@@ -84,14 +87,14 @@ private fun kindOf(e: Entry): Kind = when {
 
 /** Colour by the kind of event, so the list is scannable at a glance. */
 @Composable
-private fun kindColour(e: Entry): Color = when {
-    e.level == "ERROR" -> MaterialTheme.colorScheme.error
-    e.level == "WARN" -> StatusColors.warnColor()
-    // A completed punch is the event that actually matters.
-    e.message.contains(" OK") -> StatusColors.inColor()
-    e.message.startsWith("test run") -> MaterialTheme.colorScheme.primary
+private fun kindColour(e: Entry): Color = when (kindOf(e)) {
+    Kind.FAILURE -> MaterialTheme.colorScheme.error
+    Kind.PUNCH_SKIPPED -> StatusColors.warnColor()
+    // A punch is the event that actually matters.
+    Kind.PUNCH_OK -> StatusColors.inColor()
+    Kind.TEST -> MaterialTheme.colorScheme.primary
     // Routine bookkeeping: present, but visually quiet.
-    else -> MaterialTheme.colorScheme.outline
+    Kind.ROUTINE -> MaterialTheme.colorScheme.outline
 }
 
 /**
@@ -102,7 +105,7 @@ private fun kindColour(e: Entry): Color = when {
  * with it.
  */
 @Composable
-private fun TodayCard(all: List<Entry>) {
+private fun TodayCard(app: AppState, all: List<Entry>) {
     val today = all.filter { it.date == todayStamp() }
     // Oldest first, so the day reads in order.
     val punches = today.reversed().filter {
@@ -110,8 +113,10 @@ private fun TodayCard(all: List<Entry>) {
     }
     val failures = today.count { kindOf(it) == Kind.FAILURE }
 
-    val inAt = punches.firstOrNull { it.message.contains("check-in") }?.time
-    val outAt = punches.lastOrNull { it.message.contains("check-out") }?.time
+    // Matches both wordings: "check-in OK (…)" from the app's own punch, and
+    // "check-in seen — punched elsewhere" from one made on Zoho's site.
+    val inAt = punches.firstOrNull { it.message.startsWith("check-in") }?.time
+    val outAt = punches.lastOrNull { it.message.startsWith("check-out") }?.time
 
     Card(
         shape = MaterialTheme.shapes.large,
@@ -121,16 +126,38 @@ private fun TodayCard(all: List<Entry>) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(18.dp)) {
-            SectionLabel("Today")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("Today")
+                Spacer(Modifier.weight(1f))
+                // Zoho's own figure, which is authoritative and available
+                // even when the app recorded none of today's punches.
+                if (app.worked.isNotBlank()) {
+                    Text(
+                        app.worked,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (app.state == "in") StatusColors.inColor()
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
+            }
 
             if (inAt == null && outAt == null && failures == 0) {
+                // Being checked in with nothing logged is normal, not a
+                // gap: it means the punch was made on Zoho's site before
+                // the app was watching.
                 Text(
-                    "No punches recorded today.",
+                    if (app.state == "in") "Checked in — punched outside the app."
+                    else "No punches recorded today.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Manual punches and scheduled ones both appear here.",
+                    if (app.state == "in")
+                        "Zoho reports ${app.worked.ifBlank { "no time yet" }} worked. " +
+                            "Punches from here on are recorded."
+                    else "Punches made here or on Zoho's site both appear.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -237,34 +264,43 @@ fun LogScreen(app: AppState, onMessage: (String) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            val punches = all.count { kindOf(it) == Kind.PUNCH_OK }
-            val failures = all.count { kindOf(it) == Kind.FAILURE }
-            val skipped = all.count { kindOf(it) == Kind.PUNCH_SKIPPED }
+            // Scoped to the last seven days: a lifetime total says little,
+            // and "0 skipped" forever is a tile earning no space.
+            val recent = all.filter { it.date in lastSevenDays() }
+            val punches = recent.count { kindOf(it) == Kind.PUNCH_OK }
+            val failures = recent.count { kindOf(it) == Kind.FAILURE }
+            val daysWorked = recent
+                .filter { kindOf(it) == Kind.PUNCH_OK }
+                .map { it.date }
+                .distinct()
+                .size
 
             Tile(
                 "Punches",
                 punches.toString(),
                 Modifier.weight(1f),
+                caption = "last 7 days",
                 tint = if (punches > 0) StatusColors.inColor() else null,
+            )
+            Tile(
+                "Days",
+                daysWorked.toString(),
+                Modifier.weight(1f),
+                caption = "with activity",
             )
             Tile(
                 "Failed",
                 failures.toString(),
                 Modifier.weight(1f),
+                caption = if (failures > 0) "needs a look" else "all clear",
                 tint = if (failures > 0) MaterialTheme.colorScheme.error else null,
-            )
-            Tile(
-                "Skipped",
-                skipped.toString(),
-                Modifier.weight(1f),
-                tint = if (skipped > 0) StatusColors.warnColor() else null,
             )
         }
 
         // ---- today
         // The log answers "what happened"; this answers the question actually
         // worth asking: did today's punches land?
-        TodayCard(all)
+        TodayCard(app, all)
 
         // ---- filters
         // No card: a search field and chips are controls, and wrapping them in
@@ -488,6 +524,7 @@ private fun Tile(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    caption: String? = null,
     tint: Color? = null,
 ) {
     Card(shape = MaterialTheme.shapes.large, modifier = modifier) {
@@ -504,8 +541,29 @@ private fun Tile(
                 color = MaterialTheme.colorScheme.outline,
                 maxLines = 1,
             )
+            // Says what the number is scoped to, so a bare count is never
+            // ambiguous about the period it covers.
+            if (caption != null) {
+                Text(
+                    caption,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                )
+            }
         }
     }
+}
+
+/** The last seven date stamps in the log's "MM-dd" form. */
+private fun lastSevenDays(): Set<String> {
+    val fmt = SimpleDateFormat("MM-dd", Locale.US)
+    val c = Calendar.getInstance()
+    return (0 until 7).map {
+        val s = fmt.format(c.time)
+        c.add(Calendar.DAY_OF_YEAR, -1)
+        s
+    }.toSet()
 }
 
 @Composable

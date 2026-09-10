@@ -12,13 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.attendance.zoho.LoginActivity
-import dev.attendance.zoho.ZohoEngine
 
 @Composable
 fun SettingsScreen(app: AppState, host: Activity, onMessage: (String) -> Unit) {
     val prefs = app.prefs
 
-    var url by remember { mutableStateOf(prefs.zohoUrl) }
+    // Detected at sign-in, so this is display-only and tracks the pref.
+    val url = prefs.zohoUrl
     var geo by remember { mutableStateOf(prefs.geolocation) }
     var notify by remember { mutableStateOf(prefs.notify) }
     var confirm by remember { mutableStateOf(prefs.confirmBeforePunch) }
@@ -26,15 +26,6 @@ fun SettingsScreen(app: AppState, host: Activity, onMessage: (String) -> Unit) {
     var showSignOut by remember { mutableStateOf(false) }
 
     val geoProblem = prefs.geolocationProblem(geo)
-    // Same rule as the setup walkthrough: an empty or partial URL breaks every
-    // read and every scheduled punch, so it can never be saved.
-    val urlProblem = when {
-        url.isBlank() -> "The Zoho URL is required."
-        !url.trim().startsWith("http") -> "Must start with https://"
-        !url.trim().contains("/") || url.trim().length < 12 ->
-            "That does not look like a full URL."
-        else -> null
-    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -43,38 +34,24 @@ fun SettingsScreen(app: AppState, host: Activity, onMessage: (String) -> Unit) {
 
         // ---- connection
         Group("Connection") {
-            // Unlike the switches below, these are only applied on Save: a
-            // half-typed URL would break every status read.
+            // The URL is detected at sign-in rather than typed, so it is
+            // shown for confirmation instead of being an editable field —
+            // a hand-edited address is a good way to break every read.
+            FieldLabel("Attendance page")
             Text(
-                "These two are applied when you press Save.",
+                url.ifBlank { "Not detected yet." },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp),
+                color = if (url.isBlank()) StatusColors.warnColor()
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text("Zoho ESS URL") },
-                placeholder = {
-                    Text(
-                        ZohoEngine.URL_EXAMPLE,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                },
-                isError = urlProblem != null,
-                supportingText = {
-                    Text(
-                        urlProblem
-                            ?: "The overview page the app reads and punches from.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth(),
+            Text(
+                "Detected automatically when you sign in.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(top = 4.dp),
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             OutlinedTextField(
                 value = geo,
                 onValueChange = { geo = it },
@@ -97,30 +74,15 @@ fun SettingsScreen(app: AppState, host: Activity, onMessage: (String) -> Unit) {
             )
 
             Spacer(Modifier.height(14.dp))
-            val connectionDirty =
-                url.trim() != prefs.zohoUrl || geo.trim() != prefs.geolocation
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            val geoDirty = geo.trim() != prefs.geolocation
+            Button(
+                onClick = {
+                    prefs.geolocation = geo
+                    onMessage("Location saved.")
+                },
+                enabled = geoDirty && geoProblem == null,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Button(
-                    onClick = {
-                        prefs.zohoUrl = url.trim()
-                        prefs.geolocation = geo
-                        onMessage("Connection saved.")
-                    },
-                    enabled = connectionDirty &&
-                        urlProblem == null && geoProblem == null,
-                    modifier = Modifier.weight(1f),
-                ) { Text(if (connectionDirty) "Save" else "Saved") }
-                // No "default URL" button: there is no default any more, and
-                // it would only blank a field that cannot be blank.
-                OutlinedButton(
-                    onClick = { url = prefs.zohoUrl },
-                    enabled = connectionDirty,
-                    modifier = Modifier.weight(1f),
-                ) { Text("Revert") }
-            }
+            ) { Text(if (geoDirty) "Save location" else "Saved") }
         }
 
         // ---- behaviour

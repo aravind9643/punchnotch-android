@@ -212,12 +212,16 @@ private fun AppScaffold(app: AppState, host: MainActivity) {
                 // Pull only belongs where there is a live reading to refresh;
                 // on the other tabs it would be a gesture with no meaning.
                 //
-                // isRefreshing stays false so the pull spinner never appears:
-                // the status card's progress bar is the single indicator, and
-                // showing both was two loaders for one operation.
+                // The indicator is deliberately empty: the status card's
+                // progress bar is the single busy indicator, and showing both
+                // was two loaders for one operation. Passing an empty slot
+                // rather than a permanently-false isRefreshing matters —
+                // the default indicator has no state change to animate away
+                // from, so its arrow stays on screen after the gesture ends.
                 PullToRefreshBox(
-                    isRefreshing = false,
+                    isRefreshing = app.busy,
                     onRefresh = { app.refresh(scope) },
+                    indicator = {},
                 ) { content() }
             } else {
                 content()

@@ -45,15 +45,6 @@ class ZohoEngine(private val context: Context) {
         const val DEFAULT_URL = ""
 
         /**
-         * Shape of the address to enter, shown as placeholder text.
-         *
-         * Zoho People ESS URLs follow this pattern; the overview page is the
-         * one carrying the attendance widget.
-         */
-        const val URL_EXAMPLE =
-            "https://ess.<company>.com/<org>/zp#home/myspace/overview-actionlist"
-
-        /**
          * A single evaluateJavascript round trip. Generous, because it is a
          * safety net against a dropped callback, not a performance budget.
          */

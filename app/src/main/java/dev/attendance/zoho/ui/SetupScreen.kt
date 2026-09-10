@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
@@ -22,16 +21,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.attendance.zoho.ZohoEngine
 import kotlinx.coroutines.CoroutineScope
 
 /**
  * First-run walkthrough.
  *
- * The app cannot do anything useful without a URL and a signed-in session, so
- * these are collected up front rather than leaving a first run that only shows
- * "not signed in" errors. Everything else has a working default and is
- * offered, not required.
+ * Only one thing is genuinely required: a signed-in session. The attendance
+ * URL used to be typed in as well, but Zoho redirects to the overview page
+ * after login, so the address is read from where the browser lands instead
+ * of being asked for. Everything else has a working default.
  */
 @Composable
 fun SetupScreen(
@@ -42,9 +40,6 @@ fun SetupScreen(
     onDone: () -> Unit,
 ) {
     var step by remember { mutableIntStateOf(0) }
-    var url by remember { mutableStateOf(app.prefs.zohoUrl) }
-
-    val urlProblem = urlProblemOf(url)
 
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(
@@ -55,15 +50,14 @@ fun SetupScreen(
         ) {
             Spacer(Modifier.height(24.dp))
 
-            StepDots(current = step, total = 4)
+            StepDots(current = step, total = 3)
 
             Spacer(Modifier.height(28.dp))
 
             AnimatedContent(targetState = step, label = "step") { s ->
                 when (s) {
                     0 -> Welcome()
-                    1 -> UrlStep(url, urlProblem) { url = it }
-                    2 -> SignInStep(app, scope, onSignIn)
+                    1 -> SignInStep(app, scope, onSignIn)
                     else -> OptionsStep(app)
                 }
             }
@@ -73,8 +67,7 @@ fun SetupScreen(
             // Each step states its own gate, so the reason a step cannot be
             // passed is never a mystery.
             val blocked: String? = when (step) {
-                1 -> urlProblem
-                2 -> if (app.needsSignIn || app.state == "unknown")
+                1 -> if (app.needsSignIn || app.state == "unknown")
                          "Sign in to continue." else null
                 else -> null
             }
@@ -82,14 +75,7 @@ fun SetupScreen(
             Button(
                 onClick = {
                     when (step) {
-                        1 -> {
-                            // Persisted here so the sign-in step loads the
-                            // right page.
-                            app.prefs.zohoUrl = url.trim()
-                            step = 2
-                            app.refresh(scope)
-                        }
-                        3 -> {
+                        2 -> {
                             app.prefs.setupDone = true
                             onDone()
                         }
@@ -102,7 +88,7 @@ fun SetupScreen(
                 Text(
                     when (step) {
                         0 -> "Get started"
-                        3 -> "Finish"
+                        2 -> "Finish"
                         else -> "Continue"
                     }
                 )
@@ -131,19 +117,6 @@ fun SetupScreen(
 
             Spacer(Modifier.height(24.dp))
         }
-    }
-}
-
-/** Blank or malformed URLs are rejected: nothing works without a real one. */
-private fun urlProblemOf(url: String): String? {
-    val u = url.trim()
-    return when {
-        u.isBlank() -> "The Zoho URL is required."
-        !u.startsWith("https://") && !u.startsWith("http://") ->
-            "Must start with https://"
-        // A bare host would load, but not the page the selectors need.
-        !u.contains("/") || u.length < 12 -> "That does not look like a full URL."
-        else -> null
     }
 }
 
@@ -251,57 +224,6 @@ private fun Welcome() {
 }
 
 @Composable
-private fun UrlStep(url: String, problem: String?, onChange: (String) -> Unit) {
-    Column {
-        StepHeader(
-            Icons.Default.Link,
-            "Your Zoho address",
-            "The attendance page the app reads and punches from.",
-        )
-        Spacer(Modifier.height(20.dp))
-
-        OutlinedTextField(
-            value = url,
-            onValueChange = onChange,
-            label = { Text("Zoho ESS URL") },
-            placeholder = {
-                Text(
-                    ZohoEngine.URL_EXAMPLE,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            },
-            isError = problem != null && url.isNotBlank(),
-            supportingText = {
-                Text(
-                    when {
-                        url.isBlank() -> "Required."
-                        problem != null -> problem
-                        else -> "Looks right."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when {
-                        url.isBlank() -> MaterialTheme.colorScheme.onSurfaceVariant
-                        problem != null -> MaterialTheme.colorScheme.error
-                        else -> StatusColors.inColor()
-                    },
-                )
-            },
-            minLines = 2,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Sign in to Zoho People in a browser, open your attendance " +
-                "overview, and copy the whole address.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun SignInStep(app: AppState, scope: CoroutineScope, onSignIn: () -> Unit) {
     val signedIn = !app.needsSignIn && app.state != "unknown"
 
@@ -309,8 +231,9 @@ private fun SignInStep(app: AppState, scope: CoroutineScope, onSignIn: () -> Uni
         StepHeader(
             Icons.Default.Lock,
             "Sign in to Zoho",
-            "Sign in once on Zoho's own page. The app reuses that session and " +
-                "never sees your password.",
+            "Sign in once on Zoho's own page. The app reuses that session, " +
+                "never sees your password, and picks up your attendance " +
+                "page address from where Zoho lands.",
         )
         Spacer(Modifier.height(20.dp))
 

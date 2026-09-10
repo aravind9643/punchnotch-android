@@ -100,6 +100,7 @@ class AppState(private val host: Activity) {
         scope.launch {
             try {
                 val s = engine.readStatus(prefs.zohoUrl)
+                noteObservedState(s.state, s.status, s.worked)
                 state = s.state
                 statusText = s.status
                 worked = s.worked
@@ -129,6 +130,43 @@ class AppState(private val host: Activity) {
                 busy = false
             }
         }
+    }
+
+    /**
+     * Records a state change the app merely *observed*.
+     *
+     * Punches made on Zoho's own site are invisible to the app otherwise, so
+     * the log would show nothing for a day spent working — and the day's
+     * summary would read zero while plainly checked in. A read that finds a
+     * different state than last time is evidence a punch happened, whoever
+     * made it.
+     */
+    private fun noteObservedState(newState: String, status: String, worked: String) {
+        val previous = prefs.lastSeenState
+
+        // First read after install: record where we came in, without
+        // claiming a punch happened at this moment.
+        if (previous.isBlank()) {
+            prefs.lastSeenState = newState
+            if (newState == "in") {
+                prefs.log("INFO", "already checked in when the app started ($status)")
+                logVersion++
+            }
+            return
+        }
+
+        if (newState == previous || newState == "unknown") return
+
+        prefs.lastSeenState = newState
+        val label = if (newState == "in") "check-in" else "check-out"
+        // "elsewhere" distinguishes these from the app's own punches, which
+        // log as "check-in OK". Both count as real punches for the day.
+        prefs.log(
+            "INFO",
+            "$label seen — punched elsewhere" +
+                if (worked.isNotBlank() && newState == "out") " (worked $worked)" else ""
+        )
+        logVersion++
     }
 
     fun punch(scope: CoroutineScope, action: String, onDone: (String) -> Unit) {

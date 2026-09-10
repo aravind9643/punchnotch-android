@@ -19,16 +19,29 @@ class Prefs(context: Context) {
     /**
      * False until the setup walkthrough has been completed.
      *
-     * Gates the main UI: without a URL and a signed-in session every status
-     * read fails, and a first run that only shows errors explains nothing.
+     * Gates the main UI: without a signed-in session every status read
+     * fails, and a first run that only shows errors explains nothing.
      *
-     * An install that predates the walkthrough is treated as already set up —
-     * it has a URL and a session, and sending it through setup would be
-     * asking for something it already has.
+     * The default is derived from whether an attendance URL is already
+     * stored, so an install that predates the walkthrough is treated as set
+     * up rather than being asked for something it already has. A URL is only
+     * ever written once sign-in has succeeded, so its presence is a fair
+     * proxy for a working setup.
      */
     var setupDone: Boolean
-        get() = sp.getBoolean("setupDone", sp.contains("zohoUrl"))
+        get() = sp.getBoolean("setupDone", zohoUrl.isNotBlank())
         set(v) = sp.edit().putBoolean("setupDone", v).apply()
+
+    /**
+     * The attendance state at the previous read, "" before the first.
+     *
+     * Comparing against it turns a plain status read into evidence that a
+     * punch happened — including punches made on Zoho's own site, which the
+     * app would otherwise never record.
+     */
+    var lastSeenState: String
+        get() = sp.getString("lastSeenState", "") ?: ""
+        set(v) = sp.edit().putString("lastSeenState", v).apply()
 
     var confirmBeforePunch: Boolean
         get() = sp.getBoolean("confirmBeforePunch", true)
