@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +40,8 @@ fun SetupScreen(
     onSignIn: () -> Unit,
     onDone: () -> Unit,
 ) {
-    var step by remember { mutableIntStateOf(0) }
+    // Saveable, so rotating mid-walkthrough does not restart it.
+    var step by rememberSaveable { mutableIntStateOf(0) }
 
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(

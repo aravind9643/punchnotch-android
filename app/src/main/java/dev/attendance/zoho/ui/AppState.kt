@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.attendance.zoho.History
 import dev.attendance.zoho.Prefs
 import dev.attendance.zoho.PunchScheduler
 import dev.attendance.zoho.ZohoEngine
@@ -19,8 +20,24 @@ import kotlinx.coroutines.launch
  */
 class AppState(private val host: Activity) {
 
+    private companion object {
+        /**
+         * How late an alarm may be before it counts as missed.
+         *
+         * Doze routinely delays alarms by minutes, and a late punch still
+         * succeeds, so this is generous — it is there to catch alarms that
+         * never ran at all, not ones that ran behind schedule.
+         */
+        const val MISSED_GRACE_MS = 15 * 60 * 1000L
+    }
+
     val prefs = Prefs(host)
+    val history = History(host)
     private val engine = ZohoEngine(host)
+
+    /** Bumped whenever the day history changes, so summaries recompose. */
+    var historyVersion by mutableStateOf(0)
+        private set
 
     // ---- status
     var state by mutableStateOf("unknown")      // "in" | "out" | "unknown"
@@ -100,7 +117,6 @@ class AppState(private val host: Activity) {
         scope.launch {
             try {
                 val s = engine.readStatus(prefs.zohoUrl)
-                noteObservedState(s.state, s.status, s.worked)
                 state = s.state
                 statusText = s.status
                 worked = s.worked
@@ -112,6 +128,16 @@ class AppState(private val host: Activity) {
                 needsSignIn = false
                 lastRead = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
                     .format(java.util.Date())
+
+                // Every read updates the day's row, so history builds up
+                // from ordinary use rather than needing its own schedule.
+                history.record(s.state, s.worked)
+                historyVersion++
+
+                // Last, so a failure part-way through this block cannot
+                // advance the remembered state and swallow a real change.
+                noteObservedState(s.state, s.status, s.worked)
+                noteMissedPunches()
 
             } catch (e: ZohoEngine.SessionExpired) {
                 // Forget the previous reading: acting on stale state could
@@ -169,6 +195,40 @@ class AppState(private val host: Activity) {
         logVersion++
     }
 
+    /**
+     * Reports a scheduled punch whose moment passed without it firing.
+     *
+     * A dropped alarm leaves no trace — Doze, a force stop or a powered-off
+     * phone simply discard it — so silence looks exactly like success. The
+     * armed due time is compared against the clock: still outstanding well
+     * after it was due means the alarm never ran.
+     */
+    private fun noteMissedPunches() {
+        val now = System.currentTimeMillis()
+        var found = false
+
+        for (action in listOf("in", "out")) {
+            val due = prefs.dueAt(action)
+            // Grace period: a late alarm is common and still succeeds, and
+            // the receiver clears the due time when it does.
+            if (due == 0L || now - due < MISSED_GRACE_MS) continue
+
+            prefs.clearDueAt(action)
+            found = true
+            val stamp = java.text.SimpleDateFormat(
+                "EEE d MMM, h:mm a", java.util.Locale.getDefault()
+            ).format(java.util.Date(due))
+            prefs.log("ERROR", "check-$action never ran — was due $stamp")
+        }
+
+        if (found) {
+            logVersion++
+            // Re-arm for the next occurrence: the missed one is gone, and
+            // leaving nothing armed would silently end the schedule.
+            PunchScheduler.schedule(host, quiet = true)
+        }
+    }
+
     fun punch(scope: CoroutineScope, action: String, onDone: (String) -> Unit) {
         if (busy) return
         busy = true
@@ -181,6 +241,10 @@ class AppState(private val host: Activity) {
                     if (res.changed) "check-$action OK (${res.status})"
                     else "check-$action skipped — page said ${res.state} (${res.status})"
                 )
+                // Claim the new state before the refresh below observes it,
+                // or that read would report our own punch as one made
+                // elsewhere and log it twice.
+                prefs.lastSeenState = res.state
                 onDone(
                     if (res.changed) "Checked $action" else "Already ${res.state}"
                 )

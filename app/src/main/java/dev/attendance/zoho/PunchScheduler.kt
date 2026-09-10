@@ -73,6 +73,9 @@ object PunchScheduler {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val at = System.currentTimeMillis() + RETRY_DELAY_MS
         val pi = intentFor(context, action)
+        // Move the due time forward, or the retry still in flight would be
+        // reported as a missed punch.
+        prefs.setDueAt(action, at)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -170,11 +173,16 @@ object PunchScheduler {
             if (prefs.scheduleOut) add("out" to prefs.outTime)
         }
 
+        // Anything not re-armed below is no longer pending, so forget its due
+        // time rather than leaving a stale one to be reported as missed.
+        for (action in listOf("in", "out")) prefs.clearDueAt(action)
+
         for ((action, time) in wanted) {
             val next = nextUnskipped(time, days, prefs.mode, prefs.onceDate, skip)
                 ?: continue
             val pi = intentFor(context, action)
             val at = next.timeInMillis
+            prefs.setDueAt(action, at)
 
             // setExactAndAllowWhileIdle is the only variant that fires during
             // Doze; setRepeating would be inexact and is not Doze-exempt.

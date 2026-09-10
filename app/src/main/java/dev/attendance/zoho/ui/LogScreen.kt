@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.attendance.zoho.History
 import dev.attendance.zoho.Prefs
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -193,6 +195,117 @@ private fun TodayCard(app: AppState, all: List<Entry>) {
     }
 }
 
+/**
+ * Recent days, from the durable history rather than the rolling log.
+ *
+ * The log drops its oldest entries, so it cannot answer "how many hours last
+ * week". This reads the day store, which keeps roughly a year.
+ */
+@Composable
+private fun HistoryCard(app: AppState) {
+    @Suppress("UNUSED_EXPRESSION") app.historyVersion
+
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val window = if (showAll) 30 else 7
+    val days = remember(app.historyVersion, showAll) { app.history.since(window) }
+
+    // Today is already covered by the card above, and is still in progress.
+    val past = days.filter { it.date != History.today() }
+    if (past.isEmpty()) return
+
+    val known = past.filter { it.workedSeconds >= 0 }
+    val totalSeconds = known.sumOf { it.workedSeconds }
+
+    Card(
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel(if (showAll) "Last 30 days" else "Last 7 days")
+                Spacer(Modifier.weight(1f))
+                if (known.isNotEmpty()) {
+                    Text(
+                        "%dh %02dm total".format(
+                            totalSeconds / 3600, (totalSeconds % 3600) / 60
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
+            }
+
+            for (d in past) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                ) {
+                    Text(
+                        dayName(d.date),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.width(96.dp),
+                    )
+                    Text(
+                        listOfNotNull(d.firstIn, d.lastOut).joinToString(" – ")
+                            .ifBlank { "—" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        d.worked ?: "—",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = if (d.worked == null)
+                            MaterialTheme.colorScheme.outline
+                        else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            if (known.size > 1) {
+                Text(
+                    "Average %dh %02dm over %d day%s".format(
+                        (totalSeconds / known.size) / 3600,
+                        ((totalSeconds / known.size) % 3600) / 60,
+                        known.size,
+                        if (known.size > 1) "s" else "",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+
+            TextButton(
+                onClick = { showAll = !showAll },
+                modifier = Modifier.padding(top = 4.dp),
+            ) { Text(if (showAll) "Show last 7 days" else "Show last 30 days") }
+        }
+    }
+}
+
+/** "Today" / "Yesterday" / "Wed 10 Sep" from a yyyy-MM-dd key. */
+private fun dayName(iso: String): String {
+    val parsed = runCatching {
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso)
+    }.getOrNull() ?: return iso
+
+    val c = Calendar.getInstance()
+    val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.time)
+    c.add(Calendar.DAY_OF_YEAR, -1)
+    val yesterdayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.time)
+
+    return when (iso) {
+        todayKey -> "Today"
+        yesterdayKey -> "Yesterday"
+        else -> SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(parsed)
+    }
+}
+
 @Composable
 private fun PunchStamp(label: String, time: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
@@ -228,8 +341,8 @@ private fun elapsedBetween(from: String?, to: String?): String? {
 @Composable
 fun LogScreen(app: AppState, onMessage: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var query by remember { mutableStateOf("") }
-    var level by remember { mutableStateOf("all") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var level by rememberSaveable { mutableStateOf("all") }
     var showClear by remember { mutableStateOf(false) }
     // Distinguishes "you just cleared this" from "nothing has happened yet".
     // Session-scoped on purpose: it describes something the user did here, and
@@ -301,6 +414,9 @@ fun LogScreen(app: AppState, onMessage: (String) -> Unit) {
         // The log answers "what happened"; this answers the question actually
         // worth asking: did today's punches land?
         TodayCard(app, all)
+
+        // ---- history
+        HistoryCard(app)
 
         // ---- filters
         // No card: a search field and chips are controls, and wrapping them in

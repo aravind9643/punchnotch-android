@@ -143,6 +143,21 @@ class Prefs(context: Context) {
         get() = sp.getInt("retriesLeft", 0)
         set(v) = sp.edit().putInt("retriesLeft", v).apply()
 
+    /**
+     * When each armed alarm is due, as epoch millis; 0 when not armed.
+     *
+     * An alarm that never fires leaves no trace at all — Doze, a force stop
+     * or a powered-off phone simply drop it, and silence is indistinguishable
+     * from success. Recording the due time lets a later read notice that the
+     * moment passed without a punch.
+     */
+    fun dueAt(action: String): Long = sp.getLong("dueAt_$action", 0L)
+
+    fun setDueAt(action: String, whenMs: Long) =
+        sp.edit().putLong("dueAt_$action", whenMs).apply()
+
+    fun clearDueAt(action: String) = sp.edit().remove("dueAt_$action").apply()
+
     /** Days as a set of java.util.Calendar day constants (1=Sun..7=Sat). */
     var days: Set<Int>
         get() = (sp.getStringSet("days", null) ?: setOf("2", "3", "4", "5", "6", "7"))

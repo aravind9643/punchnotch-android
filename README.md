@@ -13,29 +13,27 @@ through the app.
 
 ## Setup
 
-On first launch a short walkthrough collects what the app cannot work
-without:
+On first launch a short walkthrough asks for the one thing the app cannot
+work without — a signed-in session:
 
-1. **Zoho ESS URL** — your attendance overview page. Required; the app
-   ships with no default, since the address is specific to your
-   organisation. Open Zoho People in a browser, go to your attendance
-   overview, and copy the whole address. It looks like:
+1. **Welcome** — what the app does.
 
-   ```
-   https://ess.<company>.com/<org>/zp#home/myspace/overview-actionlist
-   ```
-
-2. **Sign in** — happens on Zoho's own page in a visible WebView. The
+2. **Sign in** — opens Zoho's own sign-in page in a visible WebView. The
    session is stored in Android's `CookieManager` and reused by both the
-   off-screen engine and the background receiver, so you sign in once. The
-   app never sees your password.
+   off-screen engine and the background receiver, so you sign in once, and
+   the app never sees your password.
+
+   Your attendance URL is **detected here, not typed**: Zoho redirects to
+   the overview page after login, so the app waits for the punch widget to
+   appear and keeps the address it landed on. Nothing to copy from a
+   browser. The address is shown read-only in Settings.
 
 3. **Two preferences** — confirm-before-punch and notifications. Both have
    sensible defaults and can be changed later.
 
 The walkthrough will not let you past step 2 until a status read actually
-succeeds, so a broken URL or session is caught immediately rather than at
-the moment a scheduled punch matters.
+succeeds, so a broken session is caught immediately rather than at the
+moment a scheduled punch matters.
 
 ## Screens
 
@@ -47,21 +45,44 @@ counter that ticks locally between reads. Manual check-in and check-out sit
 here, disabled until a read establishes the real state so a blind tap
 cannot double-punch; when a button is unavailable the reason is shown. Pull
 down to refresh. If a read fails the counter stops and says so rather than
-counting on from a stale figure.
+counting on from a stale figure. A red card appears if a scheduled punch
+was due today and never ran.
 
 **Schedule** — see *Scheduling* below.
 
-**Log** — every punch, schedule change and failure. Counts for
-punches/failed/skipped, a search box, and filters for **All**, **Punches**
-and **Problems** (which includes punches that were skipped because the page
+**Log** — every punch, schedule change and failure. Counts for the last
+seven days, a search box, and filters for **All**, **Punches** and
+**Problems** (which includes punches that were skipped because the page
 already reported the target state — those are recorded as informational, so
-a severity filter would hide them). A **Today** card reconstructs the day's
-punches and the span between them. Consecutive identical entries collapse
+a severity filter would hide them). A **Today** card shows the day's punches
+and Zoho's own worked figure; a **history** card lists the last 7 or 30 days
+with hours, a total and an average. Consecutive identical entries collapse
 with a `×n` badge. Copy exports whatever the current filter shows.
 
-**Settings** — the URL and reported location (applied on save), auto-refresh
-interval, notifications, confirm-before-punch, show-seconds, a battery
-optimisation shortcut, and session controls.
+**Settings** — the detected attendance URL (read-only), reported location,
+auto-refresh interval, notifications, confirm-before-punch, show-seconds, a
+battery optimisation shortcut, and session controls.
+
+## What gets recorded
+
+Punches made **on Zoho's website** are caught too, not just the app's own.
+Each status read compares against the previously seen state, and a change
+means a punch happened whoever made it — logged as *"punched elsewhere"* and
+counted the same. Without this a day worked entirely through the browser
+would show as no activity at all.
+
+Two stores, deliberately separate:
+
+- **The log** is a rolling buffer of the most recent 200 events, capped so
+  it cannot grow without bound. Good for "what happened just now".
+- **The day history** keeps roughly a year: one row per day with first
+  check-in, last check-out and worked seconds. Worked time comes from Zoho's
+  own counter rather than being derived from punch timestamps, so it matches
+  what payroll sees, including adjustments made on the website.
+
+History accumulates from ordinary use — every status read folds into the
+day's row — so a day when the app is never opened and no schedule runs will
+show as a gap.
 
 ## Scheduling
 
@@ -87,6 +108,12 @@ Other behaviour worth knowing:
 - **Test now** — loads the page and reads your status exactly as a scheduled
   punch would, without clicking anything. Safe to press at any time; it
   confirms the URL, session and alarm permission are all in order.
+- **Missed-punch detection** — arming an alarm records when it is due, and
+  the receiver clears that when it fires. A due time still outstanding
+  fifteen minutes later means the alarm never ran, which is reported on
+  Status and in the log. The grace period is deliberately generous: a late
+  punch still succeeds, and a false alarm would teach you to ignore real
+  ones.
 
 ### Read this before relying on scheduling
 
@@ -109,6 +136,10 @@ handled when it is not. So:
 1. Exempt the app from battery optimisation (button in Settings).
 2. Grant the exact-alarm permission when prompted.
 3. **Check the Log** to confirm each punch actually landed.
+
+Missed-punch detection reports a dropped alarm rather than leaving it
+silent, but it can only do so the next time the app reads your status — so
+it tells you afterwards, it does not rescue the punch.
 
 Treat scheduling as a convenience with a safety net, not a guarantee.
 
@@ -217,6 +248,7 @@ app/src/main/java/dev/attendance/zoho/
   PunchScheduler.kt    exact alarms, next-trigger, skip dates, retries
   PunchReceiver.kt     fires a scheduled punch; BootReceiver re-arms
   Prefs.kt             settings + rolling log (capped at 200 entries)
+  History.kt           one row per day, kept for roughly a year
   ui/
     AppState.kt        observable state; the only caller of the engine
     Theme.kt           Material 3 theme, dynamic colour on Android 12+

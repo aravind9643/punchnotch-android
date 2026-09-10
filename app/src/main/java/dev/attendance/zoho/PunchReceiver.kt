@@ -30,6 +30,10 @@ class PunchReceiver : BroadcastReceiver() {
         val prefs = Prefs(context)
         val pending = goAsync()
 
+        // The alarm fired, so it is no longer outstanding — whatever the
+        // punch itself goes on to do. A retry re-sets this if one is needed.
+        prefs.clearDueAt(action)
+
         CoroutineScope(Dispatchers.Main).launch {
             var retry = false
             try {
@@ -40,6 +44,14 @@ class PunchReceiver : BroadcastReceiver() {
                 } else {
                     prefs.log("INFO", "check-$action skipped — already ${res.state}")
                 }
+                // Record where this punch left us. Without it the next
+                // status read sees a state it did not cause, concludes the
+                // punch happened on Zoho's site, and logs a duplicate
+                // alongside the entry just written above.
+                prefs.lastSeenState = res.state
+                // A scheduled punch may be the only read of the day, so the
+                // history would otherwise miss days spent away from the app.
+                History(context).record(res.state, "")
                 prefs.retriesLeft = 0
             } catch (e: Exception) {
                 // A transient failure (no network, sleeping radio) would

@@ -179,6 +179,7 @@ fun StatusScreen(
             }
         }
 
+        MissedPunchCard(app)
         NextScheduledCard(app)
         RecentCard(app)
     }
@@ -361,6 +362,56 @@ private fun NextScheduledCard(app: AppState) {
         }
     }
 }
+
+/**
+ * Warns about today's missed scheduled punches.
+ *
+ * A missed punch buried among log entries is barely better than silence:
+ * the whole point is that you need to act on it, so it belongs where the
+ * punch buttons are.
+ */
+@Composable
+private fun MissedPunchCard(app: AppState) {
+    @Suppress("UNUSED_EXPRESSION") app.logVersion
+
+    val missed = remember(app.logVersion) {
+        app.prefs.logLines()
+            .filter { it.contains("never ran") }
+            .filter { it.contains("] ") && it.substringAfter('[').startsWith(todayPrefix()) }
+    }
+    if (missed.isEmpty()) return
+
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text(
+                if (missed.size == 1) "A scheduled punch did not run"
+                else "${missed.size} scheduled punches did not run",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Text(
+                "The alarm never fired — Android may have stopped the app. " +
+                    "Punch manually if the record matters, and check battery " +
+                    "optimisation in Settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+/** Today in the log's "MM-dd" stamp form. */
+private fun todayPrefix(): String =
+    java.text.SimpleDateFormat("MM-dd", java.util.Locale.US)
+        .format(java.util.Date())
 
 @Composable
 private fun RecentCard(app: AppState) {

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
             AttendanceTheme {
                 // The main UI is useless without a URL and a session, so a
                 // first run goes through setup instead of showing errors.
-                var setupDone by remember { mutableStateOf(app.prefs.setupDone) }
+                var setupDone by rememberSaveable { mutableStateOf(app.prefs.setupDone) }
                 val scope = rememberCoroutineScope()
 
                 // Any return from the login screen re-checks the session.
@@ -117,8 +118,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AppScaffold(app: AppState, host: MainActivity) {
-    var tab by remember { mutableStateOf(Tab.Status) }
-    var pendingPunch by remember { mutableStateOf<String?>(null) }
+    // Saveable: a rotation would otherwise drop you back on Status, and a
+    // pending punch confirmation would vanish mid-decision. The tab is held
+    // by name because an enum is not saveable by default.
+    var tabName by rememberSaveable { mutableStateOf(Tab.Status.name) }
+    val tab = Tab.valueOf(tabName)
+    var pendingPunch by rememberSaveable { mutableStateOf<String?>(null) }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -152,7 +157,7 @@ private fun AppScaffold(app: AppState, host: MainActivity) {
 
     // Back returns to Status before it leaves the app.
     androidx.activity.compose.BackHandler(enabled = tab != Tab.Status) {
-        tab = Tab.Status
+        tabName = Tab.Status.name
     }
 
     Scaffold(
@@ -169,7 +174,7 @@ private fun AppScaffold(app: AppState, host: MainActivity) {
                 for (t in Tab.entries) {
                     NavigationBarItem(
                         selected = tab == t,
-                        onClick = { tab = t },
+                        onClick = { tabName = t.name },
                         icon = {
                             // null: the label below already names the tab, so
                             // a description here would be announced twice.
