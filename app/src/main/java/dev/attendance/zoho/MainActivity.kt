@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         if (app.prefs.scheduleEnabled) PunchScheduler.schedule(this, quiet = true)
 
         setContent {
-            AttendanceTheme {
+            AttendanceTheme(app.theme) {
                 // The main UI is useless without a URL and a session, so a
                 // first run goes through setup instead of showing errors.
                 var setupDone by rememberSaveable { mutableStateOf(app.prefs.setupDone) }

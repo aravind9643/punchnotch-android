@@ -83,9 +83,18 @@ object StatusColors {
     fun warnColor(): Color = if (LocalIsDark.current) warningDark else warning
 }
 
+/**
+ * @param theme "system" | "light" | "dark". Following the system is the
+ *   default; the override exists because a phone set to switch at sunset
+ *   should not force this app to switch with it.
+ */
 @Composable
-fun AttendanceTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun AttendanceTheme(theme: String = "system", content: @Composable () -> Unit) {
+    val dark = when (theme) {
+        "light" -> false
+        "dark" -> true
+        else -> isSystemInDarkTheme()
+    }
     val context = LocalContext.current
 
     val scheme = when {

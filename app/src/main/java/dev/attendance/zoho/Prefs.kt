@@ -70,6 +70,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("notify", true)
         set(v) = sp.edit().putBoolean("notify", v).apply()
 
+    /** "system" | "light" | "dark". */
+    var theme: String
+        get() = sp.getString("theme", "system") ?: "system"
+        set(v) = sp.edit().putString("theme", v).apply()
+
     var showSeconds: Boolean
         get() = sp.getBoolean("showSeconds", true)
         set(v) = sp.edit().putBoolean("showSeconds", v).apply()

@@ -1,15 +1,14 @@
 package dev.attendance.zoho.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -463,29 +462,26 @@ fun LogScreen(app: AppState, onMessage: (String) -> Unit) {
             OutlinedButton(
                 onClick = {
                     if (shown.isEmpty()) {
-                        onMessage("Nothing to copy.")
+                        onMessage("Nothing to share.")
                     } else {
-                        // Copies what is on screen, so filtering to Punches
-                        // first exports a clean record instead of every
-                        // re-arm. Oldest first, which reads naturally.
-                        copyToClipboard(
+                        // Share rather than copy: a month of entries is
+                        // unwieldy on the clipboard, and the share sheet
+                        // still offers copying as one of its options.
+                        // Exports what is on screen, so filtering to Punches
+                        // first yields a clean record instead of every
+                        // re-arm.
+                        shareText(
                             context,
-                            shown.reversed().joinToString("\n") { e ->
-                                if (e.repeats > 1) "${e.raw}  (×${e.repeats})"
-                                else e.raw
-                            },
-                        )
-                        onMessage(
-                            if (level == "all") "Copied ${shown.size} entries."
-                            else "Copied ${shown.size} filtered entries."
+                            subject = "Zoho attendance log",
+                            body = buildExport(app, shown),
                         )
                     }
                 },
                 modifier = Modifier.weight(1f),
             ) {
-                Icon(Icons.Default.ContentCopy, null, Modifier.size(18.dp))
+                Icon(Icons.Default.Share, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Copy")
+                Text("Share")
             }
             OutlinedButton(
                 onClick = {
@@ -708,7 +704,58 @@ private fun dayLabel(date: String): String = when {
     }.getOrDefault(date)
 }
 
-private fun copyToClipboard(context: Context, text: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("Zoho attendance log", text))
+private fun shareText(context: Context, subject: String, body: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, body)
+    }
+    context.startActivity(Intent.createChooser(send, subject))
+}
+
+/**
+ * A readable export: the day history first, then the log entries.
+ *
+ * The history is what someone querying your hours actually wants; the log
+ * is the evidence behind it. Oldest last in the log, matching the on-screen
+ * order, so the file reads the same way the screen does.
+ */
+private fun buildExport(app: AppState, shown: List<Entry>): String = buildString {
+    appendLine("Zoho attendance export")
+    appendLine(
+        SimpleDateFormat("EEE d MMM yyyy, HH:mm", Locale.getDefault())
+            .format(java.util.Date())
+    )
+    if (app.employeeName.isNotBlank()) {
+        appendLine("${app.employeeName} (${app.employeeId})")
+    }
+    appendLine()
+
+    val days = app.history.days()
+    if (days.isNotEmpty()) {
+        appendLine("Days")
+        appendLine("----")
+        for (d in days.take(60)) {
+            val span = listOfNotNull(d.firstIn, d.lastOut).joinToString(" - ")
+                .ifBlank { "-" }
+            appendLine("${d.date}  ${span.padEnd(15)}  ${d.worked ?: "-"}")
+        }
+        val known = days.filter { it.workedSeconds >= 0 }
+        if (known.isNotEmpty()) {
+            val total = known.sumOf { it.workedSeconds }
+            appendLine()
+            appendLine(
+                "Total %dh %02dm over %d days".format(
+                    total / 3600, (total % 3600) / 60, known.size
+                )
+            )
+        }
+        appendLine()
+    }
+
+    appendLine("Log")
+    appendLine("---")
+    for (e in shown.reversed()) {
+        appendLine(if (e.repeats > 1) "${e.raw}  (x${e.repeats})" else e.raw)
+    }
 }

@@ -4,9 +4,13 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.Toast
 
 /**
@@ -22,6 +26,7 @@ import android.widget.Toast
 class LoginActivity : Activity() {
 
     private lateinit var web: WebView
+    private lateinit var progress: ProgressBar
     private val handler = Handler(Looper.getMainLooper())
     private var poll: Runnable? = null
 
@@ -32,7 +37,30 @@ class LoginActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         web = WebView(this)
-        setContentView(web)
+
+        // A determinate bar across the top: Zoho's sign-in takes a moment to
+        // load, and a blank white screen with no sign of progress reads as a
+        // hung app.
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+
+        setContentView(
+            FrameLayout(this).apply {
+                addView(
+                    web,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                    )
+                )
+                addView(progress)
+            }
+        )
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
@@ -49,6 +77,15 @@ class LoginActivity : Activity() {
             displayZoomControls = false
         }
 
+        // onProgressChanged is finer-grained than page start/finish, which
+        // matters on a single page app where most of the work happens after
+        // the document has technically finished loading.
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                progress.progress = newProgress
+                progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
+            }
+        }
         web.webViewClient = WebViewClient()
 
         // A known URL goes straight to the overview — an existing session

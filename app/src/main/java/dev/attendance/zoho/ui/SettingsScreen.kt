@@ -127,6 +127,30 @@ fun SettingsScreen(app: AppState, host: Activity, onMessage: (String) -> Unit) {
                 "Include seconds in the worked-time counter.",
                 seconds,
             ) { seconds = it; prefs.showSeconds = it }
+
+            Spacer(Modifier.height(10.dp))
+            FieldLabel("Appearance")
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                val options = listOf(
+                    "system" to "System",
+                    "light" to "Light",
+                    "dark" to "Dark",
+                )
+                options.forEachIndexed { i, (value, label) ->
+                    SegmentedButton(
+                        selected = app.theme == value,
+                        onClick = { app.changeTheme(value) },
+                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                        icon = {},
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
 
         // ---- reliability

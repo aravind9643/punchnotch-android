@@ -91,6 +91,15 @@ class AppState(private val host: Activity) {
         pollMinutes = prefs.pollMinutes      // read back, so clamping applies
     }
 
+    /** "system" | "light" | "dark", mirrored so the theme recomposes. */
+    var theme by mutableStateOf(prefs.theme)
+        private set
+
+    fun changeTheme(v: String) {
+        prefs.theme = v
+        theme = v
+    }
+
     /**
      * True when the last refresh failed, so the worked timer is counting on
      * from a reading that may no longer be true.
