@@ -1,17 +1,43 @@
 # Zoho Attendance
 
-An Android app for Zoho People ESS attendance: check in and out by hand, or
-let a schedule do it.
+Check in and out of Zoho People from your phone — by hand in two taps, or on
+a schedule so you stop losing time to a punch you forgot.
 
-**No Zoho API.** The ESS page is loaded into an off-screen `WebView` and
-driven with injected JavaScript — the same actions you would perform in a
-browser, so nothing depends on private endpoints and no credentials pass
-through the app.
+It drives the Zoho page you would use anyway, in a hidden browser view. No
+private API, no third-party server, and your password is only ever typed
+into Zoho's own sign-in page. Everything it records stays on the device.
 
-- Min SDK 26 (Android 8.0), target SDK 35
-- Jetpack Compose with Material 3, including dynamic colour on Android 12+
+**What you get**
 
-## Setup
+- **Status at a glance** — checked in or out, hours worked today, and two
+  buttons that stay disabled until the app knows which one is safe to press.
+- **Schedule either punch, independently** — check-in only, check-out only,
+  or both. Useful when you reliably arrive but forget to leave.
+- **Days off** — skip a date without turning the schedule off and forgetting
+  to turn it back on.
+- **An honest record** — punches you make on Zoho's website are picked up
+  too, and a scheduled punch that never fired is reported rather than
+  passing as success.
+- **Your hours, kept** — a day-by-day history with weekly totals and
+  averages, shareable as plain text.
+
+Android 8.0 or newer.
+
+## Install
+
+No Play Store listing. Download the APK from
+[**Releases**](https://github.com/aravind9643/zoho-attendance/releases/latest)
+and open it on your phone — Android will ask you to allow installing from
+that source the first time.
+
+If you would rather build it yourself, see [Building](#building).
+
+> **Heads up:** the app records real attendance against your employer's HR
+> system. A scheduled punch is a convenience, not a guarantee — read
+> [Read this before relying on scheduling](#read-this-before-relying-on-scheduling)
+> before you depend on one.
+
+## First run
 
 On first launch a short walkthrough asks for the one thing the app cannot
 work without — a signed-in session:
@@ -194,6 +220,30 @@ The build picks the real key automatically when that file exists and falls
 back to the debug key when it does not. `keystore.properties` and `*.jks`
 are gitignored.
 
+### Publishing a release
+
+The APK the Install section links to comes from a GitHub release. To cut
+one:
+
+```bash
+# 1. Bump versionCode and versionName in app/build.gradle.kts.
+#    versionCode must increase or Android refuses to upgrade over it.
+
+# 2. Build a signed release APK.
+./gradlew assembleRelease
+
+# 3. Tag and publish, attaching the APK.
+git tag v1.0.0 && git push --tags
+gh release create v1.0.0 \
+  app/build/outputs/apk/release/app-release.apk \
+  --title "v1.0.0" --notes "First release"
+```
+
+Sign with a **real key you keep**, not the debug key: Android identifies an
+app by its signature, so a build signed with a different key cannot upgrade
+over an earlier install — it has to be uninstalled first, taking its session
+and history with it.
+
 ### Icons
 
 Launcher icons are committed PNGs at the standard densities
@@ -202,6 +252,12 @@ generation step. To change the artwork, drop in new PNGs or use Android
 Studio's Image Asset tool.
 
 ## How the page is driven
+
+**No Zoho API.** The ESS page is loaded into an off-screen `WebView` and
+driven with injected JavaScript — the same actions you would perform in a
+browser, so nothing depends on private endpoints. Built with Jetpack Compose
+and Material 3, including dynamic colour on Android 12+. Min SDK 26, target
+SDK 35.
 
 | Element | Selector |
 | --- | --- |
