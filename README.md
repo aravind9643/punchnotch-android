@@ -32,8 +32,10 @@ that source the first time.
 
 If you would rather build it yourself, see [Building](#building).
 
-> **Heads up:** the app records real attendance against your employer's HR
-> system. A scheduled punch is a convenience, not a guarantee — read
+> **Heads up:** this records real attendance against your employer's HR
+> system. Automating it may not be acceptable where you work — that is your
+> call to make, not the app's. And a scheduled punch is a convenience, not a
+> guarantee: read
 > [Read this before relying on scheduling](#read-this-before-relying-on-scheduling)
 > before you depend on one.
 
@@ -222,15 +224,29 @@ are gitignored.
 
 ### Publishing a release
 
-The APK the Install section links to comes from a GitHub release. To cut
-one:
+The APK the Install section links to comes from a GitHub release.
+
+Create the signing key once, and keep it safe — Android identifies an app by
+its signature, so a build signed with a different key cannot upgrade over an
+earlier install. It has to be uninstalled first, taking its Zoho session and
+recorded history with it. Losing this key means every existing install is
+stranded.
+
+```bash
+keytool -genkeypair -v -keystore release.jks -keyalg RSA \
+        -keysize 2048 -validity 10000 -alias release
+```
+
+Then point `keystore.properties` at it, as described above. Per release:
 
 ```bash
 # 1. Bump versionCode and versionName in app/build.gradle.kts.
-#    versionCode must increase or Android refuses to upgrade over it.
+#    versionCode must strictly increase.
 
-# 2. Build a signed release APK.
+# 2. Build, and confirm it is signed with the real key rather than
+#    the debug fallback.
 ./gradlew assembleRelease
+keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk
 
 # 3. Tag and publish, attaching the APK.
 git tag v1.0.0 && git push --tags
@@ -239,10 +255,9 @@ gh release create v1.0.0 \
   --title "v1.0.0" --notes "First release"
 ```
 
-Sign with a **real key you keep**, not the debug key: Android identifies an
-app by its signature, so a build signed with a different key cannot upgrade
-over an earlier install — it has to be uninstalled first, taking its session
-and history with it.
+The `keytool -printcert` step is worth not skipping: without
+`keystore.properties` the build quietly falls back to the debug key, and a
+release published that way cannot be upgraded later.
 
 ### Icons
 

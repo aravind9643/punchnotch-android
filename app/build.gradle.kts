@@ -15,6 +15,8 @@ android {
         applicationId = "dev.attendance.zoho"
         minSdk = 26          // WebView + exact-alarm behaviour we rely on
         targetSdk = 35
+        // Bump both for every release. versionCode must strictly increase or
+        // Android refuses to install over the previous build.
         versionCode = 1
         versionName = "1.0.0"
     }
