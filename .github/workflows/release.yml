@@ -1,0 +1,232 @@
+name: Build & Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.1). Leave blank to build the APK artifact only.'
+        required: false
+        type: string
+      draft:
+        description: 'Create the release as a draft'
+        required: false
+        type: boolean
+        default: false
+      prerelease:
+        description: 'Mark the release as a prerelease'
+        required: false
+        type: boolean
+        default: false
+      release_notes:
+        description: 'Optional notes prepended to auto-generated release notes'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build APK & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            RELEASE_TAG="$REF_NAME"
+          else
+            RELEASE_TAG="${INPUT_TAG}"
+          fi
+
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+          VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)"
+
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$RELEASE_TAG" ]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            TAG_VERSION="${RELEASE_TAG#v}"
+            if [ -n "$VERSION_NAME" ] && [ "$TAG_VERSION" != "$VERSION_NAME" ]; then
+              echo "::warning::Tag '${RELEASE_TAG}' does not match versionName '${VERSION_NAME}' in app/build.gradle.kts (versionCode=${VERSION_CODE})."
+            fi
+          else
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.14.3
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Ensure Android SDK licenses are accepted
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            set +o pipefail
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          fi
+
+      - name: Configure APK signing
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=()
+          present=0
+          for var in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -n "${!var}" ]; then
+              present=$((present + 1))
+            else
+              missing+=("$var")
+            fi
+          done
+
+          if [ "$present" -eq 4 ]; then
+            python3 - <<'PY'
+          import base64, os
+
+          def esc(value: str) -> str:
+              return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+
+          with open("release.jks", "wb") as f:
+              f.write(base64.b64decode("".join(os.environ["KEYSTORE_BASE64"].split())))
+
+          with open("keystore.properties", "w", encoding="utf-8") as f:
+              f.write("storeFile=release.jks\n")
+              f.write(f"storePassword={esc(os.environ['KEYSTORE_PASSWORD'])}\n")
+              f.write(f"keyAlias={esc(os.environ['KEY_ALIAS'])}\n")
+              f.write(f"keyPassword={esc(os.environ['KEY_PASSWORD'])}\n")
+          PY
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "Signing release APK with repository keystore secrets."
+          elif [ "$present" -eq 0 ]; then
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::Keystore secrets are not configured; falling back to debug signing. A debug-signed APK cannot upgrade over a release-signed install without uninstalling first."
+          else
+            echo "::error::Partial keystore configuration detected. Missing secret(s): ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Build release APK
+        run: gradle assembleRelease --stacktrace
+
+      - name: Verify APK and write job summary
+        id: verify
+        env:
+          SIGNING_MODE: ${{ steps.signing.outputs.mode }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+
+          SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          SIZE_BYTES="$(stat -c%s "$APK")"
+
+          CERT_INFO=""
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -name apksigner -type f 2>/dev/null | sort -V | tail -n1 || true)"
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            CERT_INFO="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"
+          else
+            CERT_INFO="$(keytool -printcert -jarfile "$APK" 2>&1)"
+          fi
+
+          echo "$CERT_INFO"
+
+          {
+            echo "### Build Summary"
+            echo ""
+            echo "- **Version:** \`${VERSION_NAME}\` (\`versionCode = ${VERSION_CODE}\`)"
+            if [ -n "$RELEASE_TAG" ]; then
+              echo "- **Release tag:** \`${RELEASE_TAG}\`"
+            fi
+            echo "- **Signing mode:** \`${SIGNING_MODE}\`"
+            echo "- **APK size:** \`${SIZE_BYTES}\` bytes"
+            echo "- **APK SHA-256:** \`${SHA256}\`"
+            if [ "$SIGNING_MODE" = "debug" ]; then
+              echo ""
+              echo "> **Warning:** This APK was signed with the debug key because keystore secrets are not set. It cannot upgrade over an existing release-signed install (such as \`v1.0.0\`) without uninstalling first."
+            fi
+            echo ""
+            echo "<details><summary>Signing certificate details</summary>"
+            echo ""
+            echo '```'
+            echo "$CERT_INFO"
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Prepare release body
+        id: notes
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          SIGNING_MODE: ${{ steps.signing.outputs.mode }}
+          CUSTOM_NOTES: ${{ inputs.release_notes }}
+        run: |
+          : > release_notes.md
+          if [ "$SIGNING_MODE" = "debug" ]; then
+            cat <<'EOF' >> release_notes.md
+          > **Warning:** This APK was built with the **debug signing key** because repository keystore secrets were not configured. It cannot be installed as an upgrade over a release-signed build without uninstalling first.
+
+          EOF
+          fi
+          if [ -n "$CUSTOM_NOTES" ]; then
+            printf '%s\n\n' "$CUSTOM_NOTES" >> release_notes.md
+          fi
+          if [ -s release_notes.md ]; then
+            echo "body_path=release_notes.md" >> "$GITHUB_OUTPUT"
+          else
+            echo "body_path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.meta.outputs.release_tag }}
+          name: ${{ steps.meta.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
+          draft: ${{ inputs.draft || false }}
+          prerelease: ${{ inputs.prerelease || false }}
+          body_path: ${{ steps.notes.outputs.body_path }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: app/build/outputs/apk/release/app-release.apk
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f release.jks keystore.properties release_notes.md

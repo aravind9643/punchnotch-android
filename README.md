@@ -259,6 +259,32 @@ The `keytool -printcert` step is worth not skipping: without
 `keystore.properties` the build quietly falls back to the debug key, and a
 release published that way cannot be upgraded later.
 
+### Automated releases (GitHub Actions)
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) builds
+`app-release.apk` with JDK 17 and Gradle 8.14.3, uploads it as a workflow
+artifact, and creates a GitHub Release with the APK attached:
+
+- **Push a `v*` tag** (for example `git tag v1.0.1 && git push --tags`) to
+  build and publish a release automatically.
+- **Run manually** via *Actions → Build & Release APK → Run workflow*. Supply
+  a tag to publish a release, or leave it blank to only upload the APK
+  artifact.
+
+To sign CI builds with your real release key, add these four repository
+secrets under *Settings → Secrets and variables → Actions*:
+
+| Secret | Value |
+| --- | --- |
+| `KEYSTORE_BASE64` | Base64-encoded keystore (`base64 -w0 release.jks`) |
+| `KEYSTORE_PASSWORD` | Keystore password |
+| `KEY_ALIAS` | Key alias |
+| `KEY_PASSWORD` | Key password |
+
+If none of these secrets are set, the workflow falls back to debug signing and
+adds a warning to both the job summary and release notes. If only some are set,
+the build fails to catch misconfiguration.
+
 ### Icons
 
 Launcher icons are committed PNGs at the standard densities
