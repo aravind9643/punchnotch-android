@@ -24,7 +24,9 @@ import io.aravind9643.core.ui.components.SwitchRow
 import io.aravind9643.core.ui.intro.TutorialRow
 import io.aravind9643.core.ui.notify.canPostNotifications
 import io.aravind9643.core.update.UpdateRow
+import androidx.compose.ui.res.stringResource
 import io.aravind9643.punchnotch.BuildConfig
+import io.aravind9643.punchnotch.R
 import io.aravind9643.punchnotch.app.AppState
 import io.aravind9643.punchnotch.ui.Panel
 import io.aravind9643.punchnotch.util.batteryLimited
@@ -118,7 +120,7 @@ fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, on
         }
 
         Column(Modifier.padding(horizontal = 4.dp, vertical = 16.dp)) {
-            Muted("PunchNotch for Zoho ${BuildConfig.VERSION_NAME}")
+            Muted("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}")
             Muted(
                 "Works through Zoho's own web page. Your hours and activity stay on this phone. " +
                     "Not made by or connected with Zoho."

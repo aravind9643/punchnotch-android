@@ -1,4 +1,6 @@
-# PunchNotch for Zoho — attendance for Android
+# PunchNotch
+
+Attendance for Zoho People, on Android.
 
 <p align="center">
   <img src="store-assets/icon.png" alt="PunchNotch app icon: a time card marked with a Z, with a notch punched out of it" width="128" />
