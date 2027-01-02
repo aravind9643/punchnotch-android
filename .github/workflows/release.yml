@@ -1,0 +1,15 @@
+name: Release
+on:
+  push: { branches: [main], tags: ["v*"] }
+  pull_request: { branches: [main] }
+  workflow_dispatch: { inputs: { release_tag: { type: string, required: false } } }
+permissions: { contents: write }
+jobs:
+  release:
+    uses: aravind9643/android-core/.github/workflows/android-release.yml@v1.0.0
+    with: { app-name: PunchNotch, app-title: "PunchNotch", release-tag: "${{ inputs.release_tag }}" }
+    secrets:
+      keystore-base64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+      keystore-password: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+      key-alias: ${{ secrets.RELEASE_KEY_ALIAS }}
+      key-password: ${{ secrets.RELEASE_KEY_PASSWORD }}
