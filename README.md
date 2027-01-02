@@ -20,6 +20,7 @@ These are rendered from the app's own code by `ScreenshotTest`, with sample data
 
 ## Features
 
+- **A tour to start**: four pages on first launch, with a practice card you can punch without touching Zoho; replay it from Settings
 - **Today**
   - In or out at a glance, with time worked and the day drawn along a rail
   - One button, always the punch you need next, with a confirmation before anything is recorded
@@ -36,6 +37,7 @@ These are rendered from the app's own code by `ScreenshotTest`, with sample data
   - Includes punches made on Zoho's website, and scheduled punches that never ran
 - **Private**
   - You sign in on Zoho's own page, so the app never sees your password
+  - Optional app lock with your fingerprint, face or screen lock; scheduled punches still run while it's locked
   - Hours and activity stay on your phone; no analytics, ads or extra server
   - No location permission. If Zoho asks for a location, the app declines, or sends coordinates you typed in Settings
 - **Looks like its siblings**: theme, colours, motion and components come from [android-core](https://github.com/aravind9643/android-core), shared with the author's other apps; choose light, dark or black, accent, palette, font and reduced motion in Settings
@@ -54,7 +56,7 @@ Download the latest APK from [Releases](https://github.com/aravind9643/punchnotc
 
 **Coming from an older build (app ID `io.github.aravind9643.punchnotch`)?** This one is `io.aravind9643.punchnotch`, so it installs as a separate app and can't take over the old one's data. Install it, sign in and set your schedule again, then uninstall the old one so the two don't both punch.
 
-On first launch, sign in to Zoho. PunchNotch finds your attendance page by itself.
+On first launch a short tour shows how it works, then you sign in to Zoho. PunchNotch finds your attendance page by itself.
 
 ## How it works
 
@@ -66,7 +68,22 @@ There is no Zoho API involved. PunchNotch loads your Zoho People page in a hidde
 | Zoho access | Android `WebView`, using the session from your sign-in |
 | Scheduling | `AlarmManager` exact alarms, re-armed after restarts and updates |
 | Storage | `SharedPreferences`, on the device only |
-| Build | AGP 9.5, Kotlin 2.5, `compileSdk 37.2`, R8 |
+| Build | android-core's shared Gradle plugin and version catalog (AGP 9.5, Kotlin 2.5, `compileSdk 37.2`, R8) |
+
+## Project structure
+
+The code follows [android-core's app structure](https://github.com/aravind9643/android-core#app-structure), under `io.aravind9643.punchnotch`:
+
+```
+PunchNotchApplication.kt  theme store, updater and app lock, one of each
+MainActivity.kt           theme, lock and AppRoot
+app/                      AppRoot (tabs, Settings, tour) and AppState
+data/                     local (hours), prefs (settings), remote (Zoho WebView engine), model (log entries)
+feature/                  today, schedule, history, settings, setup, intro, login
+ui/                       pieces several screens share: the notched card, day rail, panels
+service/                  the punch and boot receivers, and alarm scheduling
+util/                     clock, date and time wording, system settings
+```
 
 ## Building locally
 
@@ -82,7 +99,7 @@ The tests run on the JVM with Robolectric, no emulator needed. They cover schedu
 
 ## Release signing
 
-`assembleRelease` signs with the key given by the environment variables `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`, or else the one named in `keystore.properties` (never committed), and falls back to the debug key without either:
+`assembleRelease` signs with the key given by the environment variables `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`, or else the one named in `keystore.properties` (never committed), and stays unsigned without either:
 
 ```properties
 storeFile=/path/to/release.jks

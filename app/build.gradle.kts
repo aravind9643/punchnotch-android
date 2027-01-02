@@ -12,8 +12,8 @@ android {
     defaultConfig {
         applicationId = "io.aravind9643.punchnotch"
         // versionCode must strictly increase with every release.
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     testOptions.unitTests.all {
