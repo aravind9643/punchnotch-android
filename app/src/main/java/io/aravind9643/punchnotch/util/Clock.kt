@@ -1,4 +1,4 @@
-package io.aravind9643.punchnotch
+package io.aravind9643.punchnotch.util
 
 import java.util.Calendar
 import java.util.Date

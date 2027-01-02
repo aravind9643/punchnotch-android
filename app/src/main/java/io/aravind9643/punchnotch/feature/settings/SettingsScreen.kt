@@ -1,4 +1,4 @@
-package io.aravind9643.punchnotch.ui
+package io.aravind9643.punchnotch.feature.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -21,6 +21,12 @@ import io.aravind9643.core.ui.components.SectionLabel
 import io.aravind9643.core.ui.components.SwitchRow
 import io.aravind9643.core.update.UpdateRow
 import io.aravind9643.punchnotch.BuildConfig
+import io.aravind9643.punchnotch.app.AppState
+import io.aravind9643.punchnotch.ui.Panel
+import io.aravind9643.punchnotch.ui.SegmentGap
+import io.aravind9643.punchnotch.util.batteryLimited
+import io.aravind9643.punchnotch.util.openBatterySettings
+import io.aravind9643.punchnotch.util.today
 
 @Composable
 fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, onMessage: (String) -> Unit) {

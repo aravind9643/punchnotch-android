@@ -1,4 +1,4 @@
-package io.aravind9643.punchnotch
+package io.aravind9643.punchnotch.data.remote
 
 import android.content.Context
 import android.os.Handler
@@ -6,11 +6,12 @@ import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import io.aravind9643.punchnotch.data.prefs.Prefs
+import kotlin.coroutines.resume
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
-import kotlin.coroutines.resume
 
 /** Where attendance is read from and punched to. */
 interface AttendanceSource {

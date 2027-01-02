@@ -1,11 +1,8 @@
-package io.aravind9643.punchnotch.ui
+package io.aravind9643.punchnotch.feature.schedule
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
+import io.aravind9643.punchnotch.util.calendarDay
+import io.aravind9643.punchnotch.ui.Notice
+import io.aravind9643.punchnotch.ui.describedAs
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -27,32 +24,24 @@ import androidx.compose.ui.unit.dp
 import io.aravind9643.core.ui.components.ActionRow
 import io.aravind9643.core.ui.components.SectionLabel
 import io.aravind9643.core.ui.components.SwitchRow
-import io.aravind9643.punchnotch.PunchScheduler
-import kotlinx.coroutines.CoroutineScope
+import io.aravind9643.punchnotch.app.AppState
+import io.aravind9643.punchnotch.ui.Choice
+import io.aravind9643.punchnotch.ui.Local24Hour
+import io.aravind9643.punchnotch.ui.Panel
+import io.aravind9643.punchnotch.ui.Segment
+import io.aravind9643.punchnotch.ui.SegmentGap
+import io.aravind9643.punchnotch.util.batteryLimited
+import io.aravind9643.punchnotch.util.dayLabel
+import io.aravind9643.punchnotch.util.dayName
+import io.aravind9643.punchnotch.util.minutesOf
+import io.aravind9643.punchnotch.util.openBatterySettings
+import io.aravind9643.punchnotch.util.timeLabel
+import io.aravind9643.punchnotch.util.today
+import io.aravind9643.punchnotch.util.weekOf
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.TextStyle
-
-/** The edits in progress, held above the screen so the save bar can see them. */
-class ScheduleDraft(private val app: AppState) {
-    var value by mutableStateOf(app.schedule)
-    val dirty get() = value.copy(enabled = app.schedule.enabled) != app.schedule
-    val problem get() = problemWith(value)
-    fun reset() { value = app.schedule }
-
-    /** Saves and arms, or explains why it can't. Returns true when saved. */
-    fun save(context: Context, enabled: Boolean, onMessage: (String) -> Unit): Boolean {
-        problem?.let { if (enabled) { onMessage(it); return false } }
-        if (enabled && !PunchScheduler.canScheduleExact(context)) {
-            onMessage("Allow alarms for PunchNotch, then try again")
-            openExactAlarmSettings(context)
-            return false
-        }
-        app.saveSchedule(value.copy(enabled = enabled))
-        reset()
-        return true
-    }
-}
+import kotlinx.coroutines.CoroutineScope
 
 @Composable
 fun ScheduleScreen(
@@ -176,34 +165,6 @@ fun ScheduleScreen(
     }
 }
 
-/** Shown over the navigation bar while there are unsaved edits. */
-@Composable
-fun SaveBar(app: AppState, draft: ScheduleDraft, onMessage: (String) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                draft.problem ?: describe(draft.value, Local24Hour.current),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (draft.problem != null) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = draft::reset, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Discard") }
-                Button(
-                    onClick = {
-                        if (draft.save(context, app.schedule.enabled, onMessage)) onMessage("Schedule saved")
-                    },
-                    enabled = draft.problem == null,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Save changes") }
-            }
-        }
-    }
-}
-
 @Composable
 private fun PunchRow(
     label: String, on: Boolean, time: String, onToggle: (Boolean) -> Unit, onTime: (String) -> Unit,
@@ -309,26 +270,4 @@ private fun DateButton(label: String, modifier: Modifier = Modifier, onPicked: (
         },
         dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
     ) { DatePicker(state) }
-}
-
-// ---- system settings ----------------------------------------------------------
-
-fun batteryLimited(context: Context): Boolean =
-    context.getSystemService(PowerManager::class.java)
-        ?.isIgnoringBatteryOptimizations(context.packageName) == false
-
-fun openExactAlarmSettings(context: Context) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
-    }
-}
-
-fun openBatterySettings(context: Context) {
-    runCatching {
-        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-    }.onFailure {
-        context.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-        )
-    }
 }

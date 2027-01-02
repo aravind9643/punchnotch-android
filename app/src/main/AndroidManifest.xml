@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:name=".PunchNotchApp"
+        android:name=".PunchNotchApplication"
         android:label="PunchNotch for Zoho"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -31,12 +31,12 @@
         </activity>
 
         <activity
-            android:name=".LoginActivity"
+            android:name=".feature.login.LoginActivity"
             android:exported="false"
             android:label="Sign in to Zoho" />
 
         <receiver
-            android:name=".PunchReceiver"
+            android:name=".service.PunchReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="io.aravind9643.punchnotch.PUNCH" />
@@ -44,7 +44,7 @@
         </receiver>
 
         <receiver
-            android:name=".BootReceiver"
+            android:name=".service.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

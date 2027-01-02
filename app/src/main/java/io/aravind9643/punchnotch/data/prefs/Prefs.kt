@@ -1,6 +1,10 @@
-package io.aravind9643.punchnotch
+package io.aravind9643.punchnotch.data.prefs
 
 import android.content.Context
+import io.aravind9643.punchnotch.data.local.History
+import io.aravind9643.punchnotch.data.remote.ZohoEngine
+import io.aravind9643.punchnotch.util.Clock
+import io.aravind9643.punchnotch.util.today
 
 /** Persisted settings. */
 class Prefs(context: Context) {
@@ -19,6 +23,7 @@ class Prefs(context: Context) {
         val WRITE_LOCK = Any()
     }
 
+    // "zoho" is the file name 1.0.0 stored everything in; renaming it would lose every setting.
     private val sp = context.getSharedPreferences("zoho", Context.MODE_PRIVATE)
 
     var zohoUrl: String

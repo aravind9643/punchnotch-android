@@ -1,4 +1,4 @@
-package io.aravind9643.punchnotch
+package io.aravind9643.punchnotch.feature.login
 
 import android.app.Activity
 import android.os.Bundle
@@ -12,6 +12,8 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import io.aravind9643.punchnotch.R
+import io.aravind9643.punchnotch.data.prefs.Prefs
 
 /**
  * Visible WebView for signing in to Zoho, and where the ESS URL comes from.

@@ -8,7 +8,7 @@ import io.aravind9643.core.ui.theme.ThemeStore
 import io.aravind9643.core.update.AppUpdater
 
 /** Holds what there must be only one of: the look and the updater. */
-class PunchNotchApp : Application() {
+class PunchNotchApplication : Application() {
 
     val themeStore by lazy { ThemeStore(this, legacyTheme(this)) }
 

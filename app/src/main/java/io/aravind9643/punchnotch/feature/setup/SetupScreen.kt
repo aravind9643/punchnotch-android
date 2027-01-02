@@ -1,6 +1,5 @@
-package io.aravind9643.punchnotch.ui
+package io.aravind9643.punchnotch.feature.setup
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,12 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import io.aravind9643.core.ui.components.SwitchRow
-import io.aravind9643.punchnotch.R
+import io.aravind9643.punchnotch.app.AppState
+import io.aravind9643.punchnotch.ui.AppMark
+import io.aravind9643.punchnotch.ui.MaxContentWidth
+import io.aravind9643.punchnotch.ui.Segment
+import io.aravind9643.punchnotch.ui.SegmentGap
+import io.aravind9643.punchnotch.util.today
 import kotlinx.coroutines.CoroutineScope
 
 /** First run: what this is, then the one thing it needs, a Zoho session. */
@@ -78,17 +79,6 @@ fun SetupScreen(
                 ) { Text("I've signed in, check again") }
             }
         }
-    }
-}
-
-@Composable
-fun AppMark(size: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.size(size).clip(MaterialTheme.shapes.large)
-            .background(colorResource(R.color.ic_launcher_background)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(size * 1.4f))
     }
 }
 

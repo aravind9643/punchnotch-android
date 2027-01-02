@@ -1,4 +1,4 @@
-package io.aravind9643.punchnotch.ui
+package io.aravind9643.punchnotch.app
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -9,16 +9,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.aravind9643.punchnotch.AttendanceSource
-import io.aravind9643.punchnotch.Clock
-import io.aravind9643.punchnotch.History
-import io.aravind9643.punchnotch.Prefs
-import io.aravind9643.punchnotch.PunchScheduler
-import io.aravind9643.punchnotch.PunchNotchApp
-import io.aravind9643.punchnotch.ZohoEngine
-import io.aravind9643.punchnotch.legacyTheme
 import io.aravind9643.core.ui.theme.ThemeStore
 import io.aravind9643.core.update.AppUpdater
+import io.aravind9643.punchnotch.PunchNotchApplication
+import io.aravind9643.punchnotch.data.local.History
+import io.aravind9643.punchnotch.data.prefs.Prefs
+import io.aravind9643.punchnotch.data.remote.AttendanceSource
+import io.aravind9643.punchnotch.data.remote.ZohoEngine
+import io.aravind9643.punchnotch.legacyTheme
+import io.aravind9643.punchnotch.service.PunchScheduler
+import io.aravind9643.punchnotch.util.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -109,7 +109,7 @@ class AppState(
         pollMinutes = prefs.pollMinutes      // read back, so clamping applies
     }
 
-    private val shared = host.applicationContext as? PunchNotchApp
+    private val shared = host.applicationContext as? PunchNotchApplication
 
     /** The look, shared with every other app built on android-core. */
     val themeStore = shared?.themeStore ?: ThemeStore(host, legacyTheme(host))

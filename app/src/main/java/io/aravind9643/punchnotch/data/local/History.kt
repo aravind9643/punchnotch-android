@@ -1,11 +1,14 @@
-package io.aravind9643.punchnotch
+package io.aravind9643.punchnotch.data.local
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
+import io.aravind9643.punchnotch.data.prefs.Prefs
+import io.aravind9643.punchnotch.util.Clock
+import io.aravind9643.punchnotch.util.today
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * A day-by-day record of attendance, kept apart from the log.

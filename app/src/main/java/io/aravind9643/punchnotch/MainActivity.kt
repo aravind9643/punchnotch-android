@@ -15,8 +15,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import io.aravind9643.core.ui.theme.CoreTheme
 import io.aravind9643.core.ui.theme.isDark
-import io.aravind9643.punchnotch.ui.AppRoot
-import io.aravind9643.punchnotch.ui.AppState
+import io.aravind9643.punchnotch.app.AppRoot
+import io.aravind9643.punchnotch.app.AppState
+import io.aravind9643.punchnotch.feature.login.LoginActivity
+import io.aravind9643.punchnotch.service.PunchScheduler
 
 class MainActivity : ComponentActivity() {
 
