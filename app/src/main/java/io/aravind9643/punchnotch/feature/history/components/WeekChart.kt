@@ -1,7 +1,5 @@
 package io.aravind9643.punchnotch.feature.history.components
 
-import io.aravind9643.punchnotch.util.calendarDay
-import io.aravind9643.punchnotch.ui.describedAs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,6 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.aravind9643.punchnotch.feature.history.WeekData
 import io.aravind9643.punchnotch.ui.Local24Hour
+import io.aravind9643.punchnotch.ui.describedAs
+import io.aravind9643.punchnotch.util.calendarDay
 import io.aravind9643.punchnotch.util.dayName
 import io.aravind9643.punchnotch.util.duration
 import io.aravind9643.punchnotch.util.hourLabel

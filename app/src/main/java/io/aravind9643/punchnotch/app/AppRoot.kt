@@ -28,10 +28,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.aravind9643.core.ui.components.ConfirmDialog
 import io.aravind9643.core.ui.components.CorePage
 import io.aravind9643.core.ui.components.CoreTopBar
+import io.aravind9643.core.ui.intro.Intro
 import io.aravind9643.core.ui.motion.Appear
 import io.aravind9643.core.ui.motion.PageSwitch
 import io.aravind9643.core.update.UpdateDialog
 import io.aravind9643.punchnotch.feature.history.HistoryScreen
+import io.aravind9643.punchnotch.feature.intro.introPages
 import io.aravind9643.punchnotch.feature.schedule.ScheduleDraft
 import io.aravind9643.punchnotch.feature.schedule.ScheduleScreen
 import io.aravind9643.punchnotch.feature.schedule.components.SaveBar
@@ -55,7 +57,9 @@ enum class Screen(val title: String, val icon: ImageVector) {
 @Composable
 fun AppRoot(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, start: Screen = Screen.Today) {
     var setupDone by rememberSaveable { mutableStateOf(app.prefs.setupDone) }
+    var touring by rememberSaveable { mutableStateOf(app.intro.shouldShow) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     // Re-read on every resume, including the return from signing in: acting
     // on a stale status could punch the wrong way. Before the first sign-in
@@ -67,13 +71,18 @@ fun AppRoot(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, start: Sc
     app.updater?.let { updater -> LaunchedEffect(updater) { updater.check() } }
 
     CompositionLocalProvider(Local24Hour provides DateFormat.is24HourFormat(LocalContext.current)) {
-        if (setupDone) Main(app, onSignIn, onNotify, start)
+        // The tour comes first, then signing in if that hasn't happened, then the app.
+        if (touring) Intro(introPages(app, context, onNotify), onFinish = {
+            app.intro.markSeen()
+            touring = false
+        })
+        else if (setupDone) Main(app, onSignIn, onNotify, start) { touring = true }
         else SetupScreen(app, scope, onSignIn, onNotify) { setupDone = true }
     }
 }
 
 @Composable
-private fun Main(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, start: Screen) {
+private fun Main(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, start: Screen, onTour: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(start.name) }
     val screen = Screen.valueOf(name)
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -106,7 +115,7 @@ private fun Main(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, star
     Box(Modifier.fillMaxSize()) {
         PageSwitch(screen == Screen.Settings, { if (it) 1 else 0 }) { settings ->
             if (settings) CorePage("Settings", onBack = { name = Screen.Today.name }) { padding ->
-                Page(Modifier.padding(padding)) { SettingsScreen(app, onSignIn, onNotify, ::message) }
+                Page(Modifier.padding(padding)) { SettingsScreen(app, onSignIn, onNotify, onTour, ::message) }
             } else Scaffold(
                 topBar = { Header(app, screen) { name = Screen.Settings.name } },
                 bottomBar = {

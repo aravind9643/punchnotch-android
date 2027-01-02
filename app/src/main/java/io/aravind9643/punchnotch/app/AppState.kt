@@ -1,6 +1,5 @@
 package io.aravind9643.punchnotch.app
 
-import io.aravind9643.core.lock.AppLock
 import android.content.Context
 import android.net.ConnectivityManager
 import android.webkit.CookieManager
@@ -10,6 +9,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.aravind9643.core.lock.AppLock
+import io.aravind9643.core.ui.intro.IntroStore
 import io.aravind9643.core.ui.theme.ThemeStore
 import io.aravind9643.core.update.AppUpdater
 import io.aravind9643.punchnotch.PunchNotchApplication
@@ -120,6 +121,9 @@ class AppState(
 
     /** Null when not running as the real app, as in tests. */
     val lock: AppLock? = shared?.lock
+
+    /** Whether the tour has been seen. Raise its version when the tour teaches something new. */
+    val intro = IntroStore(host)
 
     fun refresh(scope: CoroutineScope) {
         if (busy) return

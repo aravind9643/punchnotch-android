@@ -1,16 +1,15 @@
 package io.aravind9643.punchnotch.feature.history
 
-import io.aravind9643.core.ui.components.EmptyState
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.SearchOff
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.aravind9643.core.ui.components.ConfirmDialog
+import io.aravind9643.core.ui.components.EmptyState
 import io.aravind9643.core.ui.components.SearchBox
 import io.aravind9643.core.ui.components.SectionLabel
 import io.aravind9643.core.ui.motion.PageSwitch
@@ -27,13 +27,13 @@ import io.aravind9643.punchnotch.data.model.Kind
 import io.aravind9643.punchnotch.data.model.parseEntry
 import io.aravind9643.punchnotch.data.prefs.Prefs
 import io.aravind9643.punchnotch.feature.history.components.EntryRow
+import io.aravind9643.punchnotch.feature.history.components.WeekChart
 import io.aravind9643.punchnotch.feature.history.components.headline
 import io.aravind9643.punchnotch.ui.Choice
 import io.aravind9643.punchnotch.ui.Local24Hour
 import io.aravind9643.punchnotch.ui.Panel
 import io.aravind9643.punchnotch.ui.Segment
 import io.aravind9643.punchnotch.ui.SegmentGap
-import io.aravind9643.punchnotch.feature.history.components.WeekChart
 import io.aravind9643.punchnotch.util.dayLabel
 import io.aravind9643.punchnotch.util.duration
 import io.aravind9643.punchnotch.util.shortDate

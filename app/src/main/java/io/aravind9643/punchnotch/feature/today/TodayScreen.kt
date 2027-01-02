@@ -1,11 +1,5 @@
 package io.aravind9643.punchnotch.feature.today
 
-import io.aravind9643.core.format.formatRelativeTime
-import io.aravind9643.core.ui.components.NoticeCard
-import io.aravind9643.core.ui.components.NoticeTone
-import io.aravind9643.core.ui.motion.arrive
-import io.aravind9643.core.update.UpdateCard
-import io.aravind9643.punchnotch.ui.describedAs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,15 +14,21 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.aravind9643.core.format.formatRelativeTime
+import io.aravind9643.core.ui.components.NoticeCard
+import io.aravind9643.core.ui.components.NoticeTone
+import io.aravind9643.core.ui.motion.arrive
+import io.aravind9643.core.update.UpdateCard
 import io.aravind9643.punchnotch.app.AppState
 import io.aravind9643.punchnotch.data.model.parseEntry
 import io.aravind9643.punchnotch.feature.history.WeekData
+import io.aravind9643.punchnotch.feature.history.components.WeekChart
 import io.aravind9643.punchnotch.service.PunchScheduler
 import io.aravind9643.punchnotch.ui.DayRail
 import io.aravind9643.punchnotch.ui.Local24Hour
 import io.aravind9643.punchnotch.ui.NotchedShape
 import io.aravind9643.punchnotch.ui.Panel
-import io.aravind9643.punchnotch.feature.history.components.WeekChart
+import io.aravind9643.punchnotch.ui.describedAs
 import io.aravind9643.punchnotch.ui.extraColors
 import io.aravind9643.punchnotch.ui.rememberNow
 import io.aravind9643.punchnotch.ui.spanOf

@@ -1,14 +1,5 @@
 package io.aravind9643.punchnotch
 
-import io.aravind9643.punchnotch.util.Clock
-import io.aravind9643.punchnotch.app.Screen
-import io.aravind9643.punchnotch.app.AppRoot
-import io.aravind9643.punchnotch.app.AppState
-import io.aravind9643.punchnotch.util.today
-import io.aravind9643.punchnotch.ui.extraColors
-import io.aravind9643.punchnotch.ui.NotchedShape
-import io.aravind9643.punchnotch.ui.Span
-import io.aravind9643.punchnotch.ui.DayRail
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,9 +18,20 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.aravind9643.core.ui.intro.IntroStore
 import io.aravind9643.core.ui.theme.CoreTheme
 import io.aravind9643.core.ui.theme.ThemeMode
 import io.aravind9643.core.ui.theme.ThemeSettings
+import io.aravind9643.punchnotch.app.AppRoot
+import io.aravind9643.punchnotch.app.AppState
+import io.aravind9643.punchnotch.app.Screen
+import io.aravind9643.punchnotch.ui.DayRail
+import io.aravind9643.punchnotch.ui.NotchedShape
+import io.aravind9643.punchnotch.ui.Span
+import io.aravind9643.punchnotch.ui.extraColors
+import io.aravind9643.punchnotch.util.Clock
+import io.aravind9643.punchnotch.util.today
+import java.io.File
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -38,7 +40,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.io.File
 
 /** Renders every screen to app/build/screens; the README images come from here. */
 @RunWith(RobolectricTestRunner::class)
@@ -59,10 +60,11 @@ class ScreenshotTest {
 
     private fun shoot(
         name: String, screen: Screen = Screen.Today, theme: ThemeMode = ThemeMode.LIGHT,
-        zoho: FakeZoho = FakeZoho(), seeded: Boolean = true, before: () -> Unit = {},
+        zoho: FakeZoho = FakeZoho(), seeded: Boolean = true, toured: Boolean = true, before: () -> Unit = {},
     ) {
         val context = RuntimeEnvironment.getApplication()
         if (seeded) seed(context)
+        if (toured) IntroStore(context).markSeen()
         val app = AppState(context, zoho)
         compose.setContent { CoreTheme(ThemeSettings(mode = theme)) { AppRoot(app, {}, {}, screen) } }
         compose.waitForIdle()
@@ -87,6 +89,10 @@ class ScreenshotTest {
     @Test fun activity() = shoot("activity", Screen.History) { compose.onNodeWithText("Activity").performClick() }
     @Test @Config(qualifiers = "w411dp-h1300dp-420dpi") fun settings() = shoot("settings", Screen.Settings)
     @Test fun welcome() = shoot("welcome", seeded = false)
+    @Test fun intro() = shoot("intro", seeded = false, toured = false)
+    @Test fun introTryIt() = shoot("intro-try-it", seeded = false, toured = false) {
+        compose.onNode(hasText("Check in") and hasClickAction()).performClick()
+    }
 
     @Test @Config(qualifiers = "w512dp-h512dp-mdpi")
     fun icon() {

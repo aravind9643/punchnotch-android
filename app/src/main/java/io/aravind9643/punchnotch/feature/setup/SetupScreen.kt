@@ -17,7 +17,6 @@ import io.aravind9643.core.ui.components.SwitchRow
 import io.aravind9643.punchnotch.app.AppState
 import io.aravind9643.punchnotch.ui.AppMark
 import io.aravind9643.punchnotch.ui.MaxContentWidth
-import io.aravind9643.punchnotch.ui.Segment
 import io.aravind9643.punchnotch.ui.SegmentGap
 import io.aravind9643.punchnotch.util.today
 import kotlinx.coroutines.CoroutineScope
@@ -86,34 +85,17 @@ fun SetupScreen(
 private fun Welcome(app: AppState, triedSignIn: Boolean) {
     Text("Punch in without opening a browser", style = MaterialTheme.typography.headlineLargeEmphasized)
     Text(
-        "PunchNotch checks you in and out of Zoho People, and keeps a record of your hours.",
+        "You sign in on Zoho's own page, so PunchNotch never sees your password. It finds your attendance page by itself.",
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 10.dp, bottom = 26.dp),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
-        Segment(0, 3) { Point("One button", "It always shows the punch you need next.") }
-        Segment(1, 3) { Point("A schedule, if you want it", "For check-in, check-out or both, with days off.") }
-        Segment(2, 3) { Point("Your password stays with Zoho", "You sign in on Zoho's own page. PunchNotch never sees it.") }
-    }
     if (triedSignIn && !app.busy && app.error != null) Text(
         "Not connected yet. ${app.error}",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(top = 16.dp),
     )
-}
-
-@Composable
-private fun Point(title: String, detail: String) {
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
-        Text(
-            detail,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable

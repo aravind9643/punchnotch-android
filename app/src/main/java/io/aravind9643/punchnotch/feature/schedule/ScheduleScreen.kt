@@ -1,11 +1,5 @@
 package io.aravind9643.punchnotch.feature.schedule
 
-import io.aravind9643.core.ui.components.NoticeCard
-import io.aravind9643.core.ui.components.NoticeTone
-import io.aravind9643.core.ui.components.SettingsGroup
-import io.aravind9643.core.ui.components.TimeDialog
-import io.aravind9643.punchnotch.util.calendarDay
-import io.aravind9643.punchnotch.ui.describedAs
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -25,14 +19,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.aravind9643.core.ui.components.ActionRow
+import io.aravind9643.core.ui.components.NoticeCard
+import io.aravind9643.core.ui.components.NoticeTone
+import io.aravind9643.core.ui.components.SettingsGroup
 import io.aravind9643.core.ui.components.SwitchRow
+import io.aravind9643.core.ui.components.TimeDialog
 import io.aravind9643.punchnotch.app.AppState
 import io.aravind9643.punchnotch.ui.Choice
 import io.aravind9643.punchnotch.ui.Local24Hour
 import io.aravind9643.punchnotch.ui.Panel
 import io.aravind9643.punchnotch.ui.Segment
 import io.aravind9643.punchnotch.ui.SegmentGap
+import io.aravind9643.punchnotch.ui.describedAs
 import io.aravind9643.punchnotch.util.batteryLimited
+import io.aravind9643.punchnotch.util.calendarDay
 import io.aravind9643.punchnotch.util.dayLabel
 import io.aravind9643.punchnotch.util.dayName
 import io.aravind9643.punchnotch.util.minutesOf

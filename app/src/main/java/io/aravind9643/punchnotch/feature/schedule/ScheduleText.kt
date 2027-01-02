@@ -1,8 +1,8 @@
 package io.aravind9643.punchnotch.feature.schedule
 
-import io.aravind9643.punchnotch.util.calendarDay
 import io.aravind9643.punchnotch.app.AppState
 import io.aravind9643.punchnotch.service.PunchScheduler
+import io.aravind9643.punchnotch.util.calendarDay
 import io.aravind9643.punchnotch.util.dayLabel
 import io.aravind9643.punchnotch.util.dayName
 import io.aravind9643.punchnotch.util.timeLabel

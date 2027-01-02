@@ -1,17 +1,18 @@
 package io.aravind9643.punchnotch
 
-import io.aravind9643.punchnotch.util.Clock
-import io.aravind9643.punchnotch.data.remote.ZohoEngine
-import io.aravind9643.punchnotch.feature.login.LoginActivity
-import io.aravind9643.punchnotch.app.Screen
-import io.aravind9643.punchnotch.app.AppRoot
-import io.aravind9643.punchnotch.app.AppState
-import io.aravind9643.punchnotch.util.today
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import io.aravind9643.core.ui.intro.IntroStore
 import io.aravind9643.core.ui.theme.CoreTheme
 import io.aravind9643.core.ui.theme.ThemeMode
 import io.aravind9643.core.ui.theme.ThemeSettings
+import io.aravind9643.punchnotch.app.AppRoot
+import io.aravind9643.punchnotch.app.AppState
+import io.aravind9643.punchnotch.app.Screen
+import io.aravind9643.punchnotch.data.remote.ZohoEngine
+import io.aravind9643.punchnotch.feature.login.LoginActivity
+import io.aravind9643.punchnotch.util.Clock
+import io.aravind9643.punchnotch.util.today
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -36,7 +37,8 @@ class AppTest {
     }
     @After fun stop() { Clock.source = System::currentTimeMillis }
 
-    private fun launch(seeded: Boolean = true, screen: Screen = Screen.Today, signIn: () -> Unit = {}) {
+    private fun launch(seeded: Boolean = true, screen: Screen = Screen.Today, toured: Boolean = true, signIn: () -> Unit = {}) {
+        if (toured) IntroStore(RuntimeEnvironment.getApplication()).markSeen()
         if (seeded) seed(RuntimeEnvironment.getApplication())
         app = AppState(RuntimeEnvironment.getApplication(), zoho)
         compose.setContent { CoreTheme(ThemeSettings(mode = ThemeMode.LIGHT)) { AppRoot(app, signIn, {}, screen) } }
@@ -146,5 +148,28 @@ class AppTest {
         compose.waitForIdle()
         assertEquals("unknown", app.state)
         compose.onNodeWithText("Asha Rao").assertDoesNotExist()
+    }
+
+    @Test fun `the tour shows on first launch, and not once finished`() {
+        launch(toured = false)
+        compose.onNodeWithText("One tap to punch").assertExists()
+        compose.onNodeWithText("Skip").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("One tap to punch").assertDoesNotExist()
+        compose.onNodeWithText("Checked in").assertExists()
+        assertFalse(IntroStore(RuntimeEnvironment.getApplication()).shouldShow)
+    }
+
+    @Test fun `a finished tour stays away`() {
+        launch()
+        compose.onNodeWithText("One tap to punch").assertDoesNotExist()
+        compose.onNodeWithText("Checked in").assertExists()
+    }
+
+    @Test fun `the practice card punches nothing`() {
+        launch(toured = false)
+        compose.onNode(hasText("Check in") and hasClickAction()).performClick()
+        compose.onNodeWithText("Since 9:30 AM").assertExists()
+        assertTrue(zoho.punches.isEmpty())
     }
 }

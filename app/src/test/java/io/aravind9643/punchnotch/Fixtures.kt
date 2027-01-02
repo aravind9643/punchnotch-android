@@ -1,14 +1,14 @@
 package io.aravind9643.punchnotch
 
-import io.aravind9643.punchnotch.util.Clock
+import android.content.Context
 import io.aravind9643.punchnotch.data.remote.AttendanceSource
 import io.aravind9643.punchnotch.data.remote.ZohoEngine
-import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
+import io.aravind9643.punchnotch.util.Clock
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Date
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Stands in for Zoho: holds a state and flips it when punched. */
 class FakeZoho(var state: String = "in", var worked: String = "06:42:18") : AttendanceSource {

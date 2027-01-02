@@ -1,8 +1,8 @@
 package io.aravind9643.punchnotch
 
-import io.aravind9643.core.lock.AppLock
 import android.app.Application
 import android.content.Context
+import io.aravind9643.core.lock.AppLock
 import io.aravind9643.core.ui.theme.ThemeMode
 import io.aravind9643.core.ui.theme.ThemeSettings
 import io.aravind9643.core.ui.theme.ThemeStore

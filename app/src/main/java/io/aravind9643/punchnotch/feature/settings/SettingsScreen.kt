@@ -21,6 +21,7 @@ import io.aravind9643.core.ui.components.ChoiceDialog
 import io.aravind9643.core.ui.components.ConfirmDialog
 import io.aravind9643.core.ui.components.SettingsGroup
 import io.aravind9643.core.ui.components.SwitchRow
+import io.aravind9643.core.ui.intro.TutorialRow
 import io.aravind9643.core.ui.notify.canPostNotifications
 import io.aravind9643.core.update.UpdateRow
 import io.aravind9643.punchnotch.BuildConfig
@@ -30,7 +31,7 @@ import io.aravind9643.punchnotch.util.batteryLimited
 import io.aravind9643.punchnotch.util.openBatterySettings
 
 @Composable
-fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, onMessage: (String) -> Unit) {
+fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, onTour: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val look by app.themeStore.settings.collectAsState()
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -102,8 +103,8 @@ fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, on
         }
 
         val updater = app.updater
-        val count = if (updater != null) 2 else 1
-        SettingsGroup("Reliability") {
+        val count = if (updater != null) 3 else 2
+        SettingsGroup("Help") {
             ActionRow(
                 Icons.Rounded.BatterySaver, "Battery saving", 0, count,
                 subtitle = if (batteryLimited(context)) "On. Scheduled punches may be late or missed."
@@ -113,6 +114,7 @@ fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, on
                 val state by updater.state.collectAsState()
                 UpdateRow(updater, state, BuildConfig.VERSION_NAME, 1, count)
             }
+            TutorialRow(count - 1, count, onTour)
         }
 
         Column(Modifier.padding(horizontal = 4.dp, vertical = 16.dp)) {

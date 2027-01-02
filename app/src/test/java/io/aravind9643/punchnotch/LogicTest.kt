@@ -1,22 +1,24 @@
 package io.aravind9643.punchnotch
 
-import io.aravind9643.punchnotch.util.Clock
-import io.aravind9643.punchnotch.data.local.History
-import io.aravind9643.punchnotch.data.prefs.Prefs
-import io.aravind9643.punchnotch.service.PunchScheduler
-import io.aravind9643.punchnotch.app.AppState
-import io.aravind9643.punchnotch.util.dateOf
-import io.aravind9643.punchnotch.util.timeLabel
-import io.aravind9643.punchnotch.util.duration
-import io.aravind9643.punchnotch.util.dayLabel
-import io.aravind9643.punchnotch.util.weekOf
-import io.aravind9643.punchnotch.feature.schedule.describe
-import io.aravind9643.punchnotch.feature.schedule.problemWith
-import io.aravind9643.punchnotch.data.model.Kind
-import io.aravind9643.punchnotch.data.model.parseEntry
-import io.aravind9643.punchnotch.feature.history.components.headline
 import android.app.AlarmManager
 import android.content.Context
+import io.aravind9643.punchnotch.app.AppState
+import io.aravind9643.punchnotch.data.local.History
+import io.aravind9643.punchnotch.data.model.Kind
+import io.aravind9643.punchnotch.data.model.parseEntry
+import io.aravind9643.punchnotch.data.prefs.Prefs
+import io.aravind9643.punchnotch.feature.history.components.headline
+import io.aravind9643.punchnotch.feature.schedule.describe
+import io.aravind9643.punchnotch.feature.schedule.problemWith
+import io.aravind9643.punchnotch.service.PunchScheduler
+import io.aravind9643.punchnotch.util.Clock
+import io.aravind9643.punchnotch.util.dateOf
+import io.aravind9643.punchnotch.util.dayLabel
+import io.aravind9643.punchnotch.util.duration
+import io.aravind9643.punchnotch.util.timeLabel
+import io.aravind9643.punchnotch.util.weekOf
+import java.time.LocalDate
+import java.util.Locale
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -26,8 +28,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.LocalDate
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, sdk = [35])
