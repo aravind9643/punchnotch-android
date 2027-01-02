@@ -1,7 +1,10 @@
 package io.aravind9643.punchnotch.feature.schedule
 
+import io.aravind9643.core.ui.components.NoticeCard
+import io.aravind9643.core.ui.components.NoticeTone
+import io.aravind9643.core.ui.components.SettingsGroup
+import io.aravind9643.core.ui.components.TimeDialog
 import io.aravind9643.punchnotch.util.calendarDay
-import io.aravind9643.punchnotch.ui.Notice
 import io.aravind9643.punchnotch.ui.describedAs
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
@@ -22,7 +25,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.aravind9643.core.ui.components.ActionRow
-import io.aravind9643.core.ui.components.SectionLabel
 import io.aravind9643.core.ui.components.SwitchRow
 import io.aravind9643.punchnotch.app.AppState
 import io.aravind9643.punchnotch.ui.Choice
@@ -77,16 +79,15 @@ fun ScheduleScreen(
             ) { app.testRun(scope, onMessage) }
         }
 
-        if (on && batteryLimited(context)) Notice(
+        if (on && batteryLimited(context)) NoticeCard(
+            Icons.Rounded.BatteryAlert,
             "Android may hold back your punches",
             "Battery saving can delay or stop alarms. Set PunchNotch to unrestricted to make them more reliable.",
-            Icons.Rounded.BatteryAlert,
-            action = "Open battery settings",
-            onAction = { openBatterySettings(context) },
+            tone = NoticeTone.Warning,
+            action = "Open battery settings" to { openBatterySettings(context) },
         )
 
-        SectionLabel("Punches")
-        Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+        SettingsGroup("Punches") {
             Segment(0, 2) {
                 PunchRow("Check in", s.punchIn, s.inTime, { draft.value = s.copy(punchIn = it) }) {
                     draft.value = s.copy(inTime = it)
@@ -105,8 +106,7 @@ fun ScheduleScreen(
             }
         }
 
-        SectionLabel("Repeat")
-        Panel {
+        SettingsGroup("Repeat") { Panel {
             Column(Modifier.padding(18.dp)) {
                 Choice(
                     listOf("days" to "Days", "weekdays" to "Mon–Fri", "daily" to "Daily", "once" to "Once"),
@@ -120,10 +120,9 @@ fun ScheduleScreen(
                     ) { draft.value = s.copy(onceDate = it) }
                 }
             }
-        }
+        } }
 
-        SectionLabel("Days off")
-        Panel {
+        SettingsGroup("Days off") { Panel {
             if (app.skipDates.isEmpty()) {
                 Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.EventBusy, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -161,7 +160,7 @@ fun ScheduleScreen(
                 ) { Text("Tomorrow") }
                 DateButton("Pick a date", Modifier.weight(1f), ::skip)
             }
-        }
+        } }
     }
 }
 
@@ -198,7 +197,12 @@ private fun PunchRow(
         }
         Switch(on, onToggle, Modifier.describedAs("Schedule $label"))
     }
-    if (picking) TimeDialog(label, time, { picking = false }) { picking = false; onTime(it) }
+    if (picking) {
+        val m = minutesOf(time) ?: 540
+        TimeDialog("$label at", m / 60, m % 60, h24, onDismiss = { picking = false }) { hour, minute ->
+            onTime("%02d:%02d".format(hour, minute))
+        }
+    }
 }
 
 @Composable
@@ -225,21 +229,6 @@ private fun DayPicker(selected: Set<Int>, onChange: (Set<Int>) -> Unit) {
             }
         }
     }
-}
-
-@Composable
-private fun TimeDialog(label: String, time: String, onDismiss: () -> Unit, onPicked: (String) -> Unit) {
-    val m = minutesOf(time) ?: 540
-    val state = rememberTimePickerState(m / 60, m % 60, Local24Hour.current)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("$label at") },
-        text = { TimePicker(state) },
-        confirmButton = {
-            TextButton(onClick = { onPicked("%02d:%02d".format(state.hour, state.minute)) }) { Text("Set time") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 @Composable

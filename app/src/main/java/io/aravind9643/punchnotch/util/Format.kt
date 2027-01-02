@@ -1,5 +1,6 @@
 package io.aravind9643.punchnotch.util
 
+import io.aravind9643.core.format.formatClock
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -29,9 +30,7 @@ fun minutesNow(): Int = Clock.calendar().let {
 /** "09:58" -> "9:58 AM", or unchanged on a 24-hour phone. */
 fun timeLabel(hhmm: String, h24: Boolean): String {
     val m = minutesOf(hhmm) ?: return hhmm
-    if (h24) return "%02d:%02d".format(m / 60, m % 60)
-    val h = (m / 60 % 12).let { if (it == 0) 12 else it }
-    return "$h:%02d %s".format(m % 60, if (m < 720) "AM" else "PM")
+    return formatClock(m / 60, m % 60, h24)
 }
 
 /** Short axis label: "9 AM" or "09". */
@@ -67,15 +66,6 @@ fun dayLabel(iso: String): String =
 fun whenLabel(at: Calendar, h24: Boolean): String {
     val t = "%02d:%02d".format(at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE))
     return "${dayLabel(dateOf(at.timeInMillis))}, ${timeLabel(t, h24)}"
-}
-
-fun agoLabel(then: Long, now: Long = Clock.now()): String {
-    val min = (now - then) / 60_000
-    return when {
-        min < 1 -> "just now"
-        min < 60 -> "$min min ago"
-        else -> "${min / 60} h ago"
-    }
 }
 
 /** The seven days of the week holding [day], starting where the locale does. */

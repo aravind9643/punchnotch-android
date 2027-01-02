@@ -1,5 +1,10 @@
 package io.aravind9643.punchnotch.feature.history
 
+import io.aravind9643.core.ui.components.EmptyState
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.SearchOff
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.*
@@ -92,13 +97,12 @@ private fun Hours(app: AppState) {
 
     val rows = week.days.reversed().filter { it.second != null }
     if (rows.isEmpty()) {
-        Text(
+        EmptyState(
+            Icons.Rounded.BarChart,
+            if (oldest == null) "No hours yet" else "A quiet week",
             if (oldest == null) "Your hours build up here each time PunchNotch reads your status."
             else "Nothing was recorded this week.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            fill = false,
         )
         return
     }
@@ -159,12 +163,11 @@ private fun Activity(app: AppState, onMessage: (String) -> Unit) {
     }
 
     if (all.isEmpty()) {
-        Text(
+        EmptyState(
+            Icons.Rounded.History,
+            "No activity yet",
             "Punches, schedule changes and problems are listed here as they happen.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            fill = false,
         )
         return
     }
@@ -179,13 +182,7 @@ private fun Activity(app: AppState, onMessage: (String) -> Unit) {
     }
 
     if (shown.isEmpty()) {
-        Text(
-            "Nothing matches.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-        )
+        EmptyState(Icons.Rounded.SearchOff, "Nothing matches", "Try other words or another filter.", fill = false)
     }
     for ((date, entries) in shown.groupBy { it.date }) {
         Column {
@@ -220,6 +217,8 @@ private fun Activity(app: AppState, onMessage: (String) -> Unit) {
         "This removes all ${all.size} entries for good. Your hours are kept.",
         "Clear activity",
         onDismiss = { confirmClear = false },
+        icon = Icons.Rounded.DeleteSweep,
+        destructive = true,
     ) {
         app.clearLog()
         onMessage("Activity cleared")

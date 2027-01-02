@@ -41,6 +41,8 @@ dependencies {
     implementation(core.compose.material.icons.extended)
     implementation(core.core.ui)
     implementation(core.core.update)
+    implementation(core.core.format)
+    implementation(core.core.lock)
 
     testImplementation(core.junit)
     testImplementation(core.robolectric)

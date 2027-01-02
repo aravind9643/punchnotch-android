@@ -1,6 +1,10 @@
 package io.aravind9643.punchnotch.feature.today
 
-import io.aravind9643.punchnotch.ui.Notice
+import io.aravind9643.core.format.formatRelativeTime
+import io.aravind9643.core.ui.components.NoticeCard
+import io.aravind9643.core.ui.components.NoticeTone
+import io.aravind9643.core.ui.motion.arrive
+import io.aravind9643.core.update.UpdateCard
 import io.aravind9643.punchnotch.ui.describedAs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
@@ -28,7 +32,6 @@ import io.aravind9643.punchnotch.feature.history.components.WeekChart
 import io.aravind9643.punchnotch.ui.extraColors
 import io.aravind9643.punchnotch.ui.rememberNow
 import io.aravind9643.punchnotch.ui.spanOf
-import io.aravind9643.punchnotch.util.agoLabel
 import io.aravind9643.punchnotch.util.duration
 import io.aravind9643.punchnotch.util.timeLabel
 import io.aravind9643.punchnotch.util.today
@@ -45,10 +48,11 @@ fun TodayScreen(
     onOpenHistory: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        app.updater?.let { updater -> UpdateCard(updater, updater.state.collectAsState().value) }
         MissedPunch(app)
-        TodayCard(app, onSignIn, onPunch) { app.refresh(scope) }
-        NextUp(app, onOpenSchedule)
-        ThisWeek(app, onOpenHistory)
+        Box(Modifier.arrive(0)) { TodayCard(app, onSignIn, onPunch) { app.refresh(scope) } }
+        Box(Modifier.arrive(1)) { NextUp(app, onOpenSchedule) }
+        Box(Modifier.arrive(2)) { ThisWeek(app, onOpenHistory) }
     }
 }
 
@@ -157,7 +161,7 @@ private fun TodayCard(app: AppState, onSignIn: () -> Unit, onPunch: (String) -> 
                     )
                 } else if (known) {
                     Text(
-                        "${app.statusText} on Zoho, read ${agoLabel(app.readAt, now)}",
+                        "${app.statusText} on Zoho, read ${formatRelativeTime(app.readAt, now)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = muted,
                         modifier = Modifier.weight(1f),
@@ -205,11 +209,11 @@ private fun MissedPunch(app: AppState) {
         app.prefs.logLines().map(::parseEntry).filter { it.isToday && "never ran" in it.message }
     }
     if (missed.isEmpty()) return
-    Notice(
+    NoticeCard(
+        Icons.Rounded.AlarmOff,
         if (missed.size == 1) "A scheduled punch didn't run" else "${missed.size} scheduled punches didn't run",
         "Android stopped the alarm. Check that your status below is right, and punch now if it isn't.",
-        Icons.Rounded.AlarmOff,
-        error = true,
+        tone = NoticeTone.Error,
     )
 }
 

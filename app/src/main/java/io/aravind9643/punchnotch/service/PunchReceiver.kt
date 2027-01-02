@@ -1,7 +1,7 @@
 package io.aravind9643.punchnotch.service
 
+import io.aravind9643.core.ui.notify.ensureChannel
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 class PunchReceiver : BroadcastReceiver() {
 
     companion object {
+        // Stored by Android as the channel id since 1.0.0; a new id would lose the person's sound choices.
         const val CHANNEL = "punches"
     }
 
@@ -97,11 +98,7 @@ class PunchReceiver : BroadcastReceiver() {
         if (!Prefs(context).notify) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL, "Scheduled punches", NotificationManager.IMPORTANCE_DEFAULT
-            )
-        )
+        ensureChannel(context, CHANNEL, "Scheduled punches", description = "When a scheduled punch lands or fails")
 
         val builder = Notification.Builder(context, CHANNEL)
 

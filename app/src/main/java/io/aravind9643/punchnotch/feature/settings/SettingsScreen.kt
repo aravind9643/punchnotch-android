@@ -2,6 +2,7 @@ package io.aravind9643.punchnotch.feature.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Place
@@ -13,20 +14,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.aravind9643.core.lock.LockRow
 import io.aravind9643.core.ui.components.ActionRow
 import io.aravind9643.core.ui.components.AppearanceSection
 import io.aravind9643.core.ui.components.ChoiceDialog
 import io.aravind9643.core.ui.components.ConfirmDialog
-import io.aravind9643.core.ui.components.SectionLabel
+import io.aravind9643.core.ui.components.SettingsGroup
 import io.aravind9643.core.ui.components.SwitchRow
+import io.aravind9643.core.ui.notify.canPostNotifications
 import io.aravind9643.core.update.UpdateRow
 import io.aravind9643.punchnotch.BuildConfig
 import io.aravind9643.punchnotch.app.AppState
 import io.aravind9643.punchnotch.ui.Panel
-import io.aravind9643.punchnotch.ui.SegmentGap
 import io.aravind9643.punchnotch.util.batteryLimited
 import io.aravind9643.punchnotch.util.openBatterySettings
-import io.aravind9643.punchnotch.util.today
 
 @Composable
 fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, onMessage: (String) -> Unit) {
@@ -37,40 +38,41 @@ fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, on
     var editInterval by remember { mutableStateOf(false) }
 
     Column {
-        SectionLabel("Zoho account")
-        Panel {
-            Column(Modifier.padding(18.dp)) {
-                Text(
-                    app.employeeName.ifBlank { if (app.needsSignIn) "Signed out" else "Name not read yet" },
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                )
-                val detail = listOf(app.role, app.employeeId).filter { it.isNotBlank() }.joinToString(", ")
-                if (detail.isNotEmpty()) Muted(detail)
-                if (app.prefs.zohoUrl.isNotBlank()) {
-                    Muted(app.prefs.zohoUrl.substringAfter("://").substringBefore("#").trimEnd('/'))
-                }
-                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilledTonalButton(onClick = onSignIn, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text(if (app.needsSignIn) "Sign in" else "Sign in again")
+        SettingsGroup("Zoho account") {
+            Panel {
+                Column(Modifier.padding(18.dp)) {
+                    Text(
+                        app.employeeName.ifBlank { if (app.needsSignIn) "Signed out" else "Name not read yet" },
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                    )
+                    val detail = listOf(app.role, app.employeeId).filter { it.isNotBlank() }.joinToString(", ")
+                    if (detail.isNotEmpty()) Muted(detail)
+                    if (app.prefs.zohoUrl.isNotBlank()) {
+                        Muted(app.prefs.zohoUrl.substringAfter("://").substringBefore("#").trimEnd('/'))
                     }
-                    if (!app.needsSignIn) OutlinedButton(
-                        onClick = { confirmSignOut = true },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) { Text("Sign out") }
+                    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilledTonalButton(onClick = onSignIn, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text(if (app.needsSignIn) "Sign in" else "Sign in again")
+                        }
+                        if (!app.needsSignIn) OutlinedButton(
+                            onClick = { confirmSignOut = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) { Text("Sign out") }
+                    }
                 }
             }
         }
 
-        SectionLabel("Punching")
-        Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+        SettingsGroup("Punching") {
             SwitchRow(
                 Icons.Rounded.TouchApp, "Ask before punching", app.confirmPunch, 0, 3,
                 subtitle = "Avoids a stray tap being recorded",
             ) { app.changeConfirmPunch(it) }
             SwitchRow(
                 Icons.Rounded.Notifications, "Notify me", app.notify, 1, 3,
-                subtitle = "When a scheduled punch lands or fails",
+                subtitle = if (app.notify && !canPostNotifications(context)) "On here, but Android is blocking them"
+                else "When a scheduled punch lands or fails",
             ) {
                 app.changeNotify(it)
                 if (it) onNotify()
@@ -83,8 +85,7 @@ fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, on
 
         AppearanceSection(look, onChange = { new -> app.themeStore.update { new } })
 
-        SectionLabel("Display")
-        Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+        SettingsGroup("Display") {
             SwitchRow(Icons.Rounded.Timer, "Show seconds", app.showSeconds, 0, 2, subtitle = "In today's worked time") {
                 app.changeShowSeconds(it)
             }
@@ -94,10 +95,15 @@ fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, on
             ) { editInterval = true }
         }
 
-        SectionLabel("Reliability")
+        // The lock and the updater only exist in the real app, not in tests.
+        val lock = app.lock
+        if (lock != null) SettingsGroup("Privacy") {
+            LockRow(lock, 0, 1)
+        }
+
         val updater = app.updater
         val count = if (updater != null) 2 else 1
-        Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+        SettingsGroup("Reliability") {
             ActionRow(
                 Icons.Rounded.BatterySaver, "Battery saving", 0, count,
                 subtitle = if (batteryLimited(context)) "On. Scheduled punches may be late or missed."
@@ -123,6 +129,8 @@ fun SettingsScreen(app: AppState, onSignIn: () -> Unit, onNotify: () -> Unit, on
         "Scheduled punches will fail until you sign in again. Your hours and activity are kept.",
         "Sign out",
         onDismiss = { confirmSignOut = false },
+        icon = Icons.AutoMirrored.Rounded.Logout,
+        destructive = true,
     ) {
         app.signOut()
         onMessage("Signed out")

@@ -1,5 +1,6 @@
 package io.aravind9643.punchnotch.app
 
+import io.aravind9643.core.lock.AppLock
 import android.content.Context
 import android.net.ConnectivityManager
 import android.webkit.CookieManager
@@ -116,6 +117,9 @@ class AppState(
 
     /** Null when not running as the real app, as in tests. */
     val updater: AppUpdater? = shared?.updater
+
+    /** Null when not running as the real app, as in tests. */
+    val lock: AppLock? = shared?.lock
 
     fun refresh(scope: CoroutineScope) {
         if (busy) return
